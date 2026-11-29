@@ -374,7 +374,9 @@ async function iaPlanAnadir(clienteId) {
 function iaBarra(clienteId) {
   return `<div class="card ia-barra">
     <div class="row"><button class="gold" id="ia-b">🤖 Analizar con IA</button>
-      <input id="ia-q" placeholder="¿Algo concreto que quieras preguntar? (opcional)" style="flex:1;min-width:180px;margin:0"></div>
+      </div>
+    <label class="muted" for="ia-q" style="display:block;margin-top:8px">Tu propuesta o lo que quieres que revise la IA (opcional). Escribe el entrenamiento que quieres; la IA lo desarrolla o lo revisa.</label>
+    <textarea id="ia-q" rows="5" placeholder="Ej.: lunes fuerza tren inferior con sentadilla 4x6; miércoles series de 8x400; viernes fuerza tren superior. Revísalo según sus cifras." style="width:100%;min-height:110px;margin:4px 0"></textarea>
     <p class="muted">Se mandan solo cifras de entrenamiento: nada de nombre, correo, anamnesis ni datos de salud.</p>
     <div id="ia-out"></div></div>${iaPlanCompletoHTML()}`;
 }
