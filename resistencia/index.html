@@ -480,6 +480,12 @@ html.embed .banner-mover{position:absolute!important;top:var(--modal-top,0px)!im
       <button id="btn-test">Guardar test</button>
       <p id="nivel-sugerido" class="muted"></p>
       <div id="tests"></div>
+      <div class="card-ia">
+        <h3>🤖 Propuesta con IA</h3>
+        <p class="muted">Solo se envían cifras genéricas de entrenamiento de las últimas 12 semanas (volumen, sesiones, ritmo medio y zonas de ritmo). Nada de nombre, correo, anamnesis ni datos de salud ni pulsaciones.</p>
+        <button id="btn-ia-res" type="button">Analizar con IA</button>
+        <div id="ia-res-out"></div>
+      </div>
 
 
       <h3>Métricas</h3>
@@ -2754,6 +2760,71 @@ function abrirFicha(atleta) {
    pintarPlanes(atleta.id);
   cargarSemana();
 }
+
+
+/* ---------- IA: análisis de running con cifras genéricas (sin datos personales ni de salud) ---------- */
+function iaResDatos(acts, zonas) {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const semanas = Array.from({ length: 12 }, (_, i) => ({ semana: -(i + 1), sesiones: 0, km: 0, minutos: 0, ritmos: [] }));
+  acts.forEach(a => {
+    const f = new Date(String(a.fecha).slice(0, 10) + 'T00:00:00');
+    const idx = Math.floor((hoy - f) / 86400000 / 7);
+    if (idx < 0 || idx > 11) return;
+    const s = semanas[idx];
+    s.sesiones++;
+    s.km += (a.distancia_m || 0) / 1000;
+    s.minutos += (a.duracion_s || 0) / 60;
+    if (a.distancia_m && a.duracion_s && /run|walk|hike/i.test(a.tipo || '')) s.ritmos.push(a.duracion_s / (a.distancia_m / 1000));
+  });
+  const media = v => v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null;
+  return {
+    deporte: 'running',
+    semanas: semanas.map(s => ({ semana: s.semana, sesiones: s.sesiones, km: Math.round(s.km * 10) / 10, minutos: Math.round(s.minutos), ritmo_medio_s_km: media(s.ritmos) })),
+    zonas_ritmo: zonas.filter(z => z.tipo === 'ritmo').map(z => ({ zona: z.zona, minimo_s_km: z.minimo, maximo_s_km: z.maximo }))
+  };
+}
+async function iaResAnalizar() {
+  const out = $('ia-res-out'), btn = $('btn-ia-res');
+  if (!atletaActual) return;
+  btn.disabled = true;
+  out.innerHTML = '<p class="muted">Analizando… puede tardar unos segundos.</p>';
+  try {
+    const desde = new Date(Date.now() - 84 * 86400000).toISOString().slice(0, 10);
+    const [{ data: acts, error: e1 }, { data: zs, error: e2 }] = await Promise.all([
+      sb.from('actividades').select('fecha,tipo,distancia_m,duracion_s').eq('atleta_id', atletaActual.id).gte('fecha', desde).limit(500),
+      sb.from('zonas').select('tipo,zona,minimo,maximo').eq('atleta_id', atletaActual.id)
+    ]);
+    if (e1) throw e1;
+    if (e2) throw e2;
+    const datos = iaResDatos(acts || [], zs || []);
+    const { data: ses } = await sb.auth.getSession();
+    const token = ses && ses.session ? ses.session.access_token : SUPABASE_ANON_KEY;
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/analizar-ia`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ datos, pregunta: '' })
+    });
+    const j = await r.json().catch(() => ({ error: 'Respuesta ilegible del servidor' }));
+    if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+    out.innerHTML = '';
+    const txt = document.createElement('div');
+    txt.style.whiteSpace = 'pre-wrap';
+    txt.textContent = String(j.texto || '').trim() || 'La IA no devolvió texto.';
+    const pie = document.createElement('p');
+    pie.className = 'muted';
+    pie.textContent = 'Lo ha escrito una IA a partir de cifras genéricas. Revísalo antes de aplicarlo: la decisión es tuya.';
+    out.append(txt, pie);
+  } catch (e) {
+    out.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = 'No se pudo analizar: ' + (e.message || e);
+    out.appendChild(p);
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('btn-ia-res').onclick = iaResAnalizar;
 
 /* ---------- ZONAS ---------- */
 
