@@ -2087,8 +2087,15 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     cont.innerHTML=`
       ${msgAviso?`<p class="cal-aviso card">${esc(msgAviso)}</p>`:""}
       ${clienteId===S.user.id?panelCicloHTML():""}
-      ${admin?`<div class="row res-acceso"><button class="sec" data-plantillas>📋 Crear plan con una plantilla (iniciación fuerza, asfalto o trail)</button></div>`:""}
-      ${admin&&RES_ACTIVA?`<div class="row res-acceso"><button class="sec" data-irres>🏃 Planificar running / trail (pasos por zona, Strava, tests)</button></div>`:""}
+      ${admin?`<div class="lanzador">
+        <h3>¿Qué quieres crear?</h3>
+        <div class="lanzador-grid">
+          <button class="lanz" data-nuevaday><b>🗓 Una sesión</b><span>En el día que tienes seleccionado</span></button>
+          <button class="lanz" data-plantillas><b>📋 Plan con plantilla</b><span>Iniciación, fuerza, asfalto o trail</span></button>
+          <button class="lanz" data-lzia><b>🤖 Propuesta con IA</b><span>Escribe tu idea o deja que la IA la diseñe con sus cifras</span></button>
+          ${RES_ACTIVA?`<button class="lanz" data-irres><b>🏃 Running / trail</b><span>Pasos por zona, Strava y tests</span></button>`:""}
+          <button class="lanz" data-pegday><b>📥 Pegar sesión copiada</b><span>Desde el portapapeles</span></button>
+        </div></div>`:""}
       ${admin?`<div class="borrado-bar row">
         <button class="${modoSel?"gold":"sec"}" data-selmodo>${modoSel?"✓ Seleccionando días…":"☑ Seleccionar días para borrar"}</button>
         <button class="sec" data-borrado>🗑 Borrar varias…</button>
@@ -2128,7 +2135,6 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
-      ${admin?`<div class="row dia-acc"><button class="gold" data-nuevaday>＋ Crear entrenamiento en este día</button><button class="sec" data-pegday>📥 Cargar sesión copiada</button></div>`:""}
       ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
@@ -2385,6 +2391,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
           await tabEntrenosCal(host,clienteId,admin,di?isoLocal(di):diaSel,"Entreno creado en el calendario");
         },opc);
       };
+      const bi=cont.querySelector("[data-lzia]"); if(bi) bi.onclick=()=>{const t=document.getElementById("tf"); if(t) t.click();};
       const bn=cont.querySelector("[data-nuevaday]"); if(bn) bn.onclick=()=>nuevaEnDia({texto:true});
       const bp=cont.querySelector("[data-pegday]"); if(bp) bp.onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}nuevaEnDia({texto:true,pegar:t})};
       const editarSes=(id,opc)=>{
