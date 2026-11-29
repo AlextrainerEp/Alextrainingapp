@@ -2758,12 +2758,17 @@ function abrirFicha(atleta) {
 /* ---------- ZONAS ---------- */
 
 $('btn-zona').onclick = async () => {
+  const zona = parseInt($('zona-num').value, 10);
+  const minimo = parseFloat($('zona-min').value);
+  const maximo = parseFloat($('zona-max').value);
+  if (!(zona >= 1 && zona <= 7)) return alert('Indica el número de la zona (del 1 al 7).');
+  if (isNaN(minimo) || isNaN(maximo)) return alert('Indica el mínimo y el máximo de la zona.');
   const { error } = await sb.from('zonas').insert({
     atleta_id: atletaActual.id,
     tipo: $('zona-tipo').value,
-    zona: parseInt($('zona-num').value),
-    minimo: parseFloat($('zona-min').value),
-    maximo: parseFloat($('zona-max').value)
+    zona,
+    minimo,
+    maximo
   });
   if (error) return alert(error.message);
   cargarZonas();
