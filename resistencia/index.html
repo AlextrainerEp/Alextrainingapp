@@ -2766,6 +2766,7 @@ async function cargarAtletas() {
 
 function abrirFicha(atleta) {
   atletaActual = atleta;
+  iaResRestaurar();
   mostrarTab('ficha');
   mostrarSub('calendario');
   $('ficha').classList.remove('oculto');
@@ -2813,11 +2814,42 @@ function iaResDatos(acts, zonas) {
     zonas_ritmo: zonas.filter(z => z.tipo === 'ritmo').map(z => ({ zona: z.zona, minimo_s_km: z.minimo, maximo_s_km: z.maximo }))
   };
 }
-async function iaResAnalizar() {
-  const out = $('ia-res-out'), btn = $('btn-ia-res');
+/* Memoria de la propuesta con IA por atleta: no se pierde al cambiar de pantalla, de atleta o al recargar */
+const IA_RES_VUELO = new Set();
+function iaResLeer(id) {
+  try { return JSON.parse(sessionStorage.getItem('ia_res:' + id) || 'null') || { ctx: '', salida: '' }; }
+  catch (e) { return { ctx: '', salida: '' }; }
+}
+function iaResGuardar(id, datos) { try { sessionStorage.setItem('ia_res:' + id, JSON.stringify(datos)); } catch (e) {} }
+function iaResPublicar(id, html) {
+  const d = iaResLeer(id);
+  d.salida = html;
+  iaResGuardar(id, d);
+  if (atletaActual && atletaActual.id === id) $('ia-res-out').innerHTML = html;
+}
+function iaResRestaurar() {
   if (!atletaActual) return;
+  const d = iaResLeer(atletaActual.id);
+  $('ia-res-ctx').value = d.ctx || '';
+  let html = d.salida || '';
+  if (!IA_RES_VUELO.has(atletaActual.id) && /Analizando/.test(html)) {
+    html = '<p class="muted">La consulta anterior se interrumpió. Vuelve a pulsar el botón.</p>';
+  }
+  $('ia-res-out').innerHTML = html;
+}
+$('ia-res-ctx').addEventListener('input', () => {
+  if (!atletaActual) return;
+  const d = iaResLeer(atletaActual.id);
+  d.ctx = $('ia-res-ctx').value;
+  iaResGuardar(atletaActual.id, d);
+});
+async function iaResAnalizar() {
+  const btn = $('btn-ia-res');
+  if (!atletaActual) return;
+  const id = atletaActual.id;
+  IA_RES_VUELO.add(id);
   btn.disabled = true;
-  out.innerHTML = '<p class="muted">Analizando… puede tardar unos segundos.</p>';
+  iaResPublicar(id, '<p class="muted">Analizando… puede tardar unos segundos.</p>');
   try {
     const desde = new Date(Date.now() - 84 * 86400000).toISOString().slice(0, 10);
     const [{ data: acts, error: e1 }, { data: zs, error: e2 }] = await Promise.all([
@@ -2836,22 +2868,25 @@ async function iaResAnalizar() {
     });
     const j = await r.json().catch(() => ({ error: 'Respuesta ilegible del servidor' }));
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
-    out.innerHTML = '';
+    const caja = document.createElement('div');
     const txt = document.createElement('div');
     txt.style.whiteSpace = 'pre-wrap';
     txt.textContent = String(j.texto || '').trim() || 'La IA no devolvió texto.';
     const pie = document.createElement('p');
     pie.className = 'muted';
     pie.textContent = 'Lo ha escrito una IA a partir de cifras genéricas. Revísalo antes de aplicarlo: la decisión es tuya.';
-    out.append(txt, pie);
+    caja.append(txt, pie);
+    iaResPublicar(id, caja.outerHTML);
   } catch (e) {
-    out.innerHTML = '';
+    const caja = document.createElement('div');
     const p = document.createElement('p');
     p.className = 'muted';
     p.textContent = 'No se pudo analizar: ' + (e.message || e);
-    out.appendChild(p);
+    caja.appendChild(p);
+    iaResPublicar(id, caja.outerHTML);
   } finally {
-    btn.disabled = false;
+    IA_RES_VUELO.delete(id);
+    if (atletaActual && atletaActual.id === id) btn.disabled = false;
   }
 }
 $('btn-ia-res').onclick = iaResAnalizar;
