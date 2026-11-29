@@ -155,9 +155,77 @@ function iaPlanActivar(clienteId, plan) {
     } catch (e) { msg.textContent = 'No se pudo añadir: ' + e.message; msg.className = 'msg err'; }
   };
 }
+/* ---------- Memoria de la pestaña IA: no se pierde al cambiar de pantalla ---------- */
+const IA_MEM = {};
+const IA_VUELO = new Set();
+let IA_KEY = null;
+function iaMemLeer(k) {
+  if (!IA_MEM[k]) {
+    let v = null;
+    try { v = JSON.parse(sessionStorage.getItem('ia_' + k) || 'null'); } catch (e) {}
+    IA_MEM[k] = v || { campos: {}, salida: {}, plan: null };
+  }
+  return IA_MEM[k];
+}
+function iaMemGuardar(k) { try { sessionStorage.setItem('ia_' + k, JSON.stringify(IA_MEM[k])); } catch (e) {} }
+/* Copia el estado actual de un bloque (valores de campos y ediciones) dentro del HTML */
+function iaSnap(el) {
+  const c = el.cloneNode(true);
+  const vivos = el.querySelectorAll('input'), copias = c.querySelectorAll('input');
+  copias.forEach((o, i) => {
+    const src = vivos[i];
+    if (src.type === 'checkbox' || src.type === 'radio') { src.checked ? o.setAttribute('checked', '') : o.removeAttribute('checked'); }
+    else o.setAttribute('value', src.value);
+  });
+  const tv = el.querySelectorAll('textarea');
+  c.querySelectorAll('textarea').forEach((o, i) => { o.textContent = tv[i].value; });
+  const sv = el.querySelectorAll('select');
+  c.querySelectorAll('select').forEach((o, i) => {
+    [...o.options].forEach(op => { op.value === sv[i].value ? op.setAttribute('selected', '') : op.removeAttribute('selected'); });
+  });
+  return c.innerHTML;
+}
+function iaMemFotografiar() {
+  if (!IA_KEY) return;
+  const m = iaMemLeer(IA_KEY);
+  document.querySelectorAll('.ia-barra input[id], .ia-barra select[id], .ia-barra textarea[id]').forEach(el => { m.campos[el.id] = el.value; });
+  ['ia-out', 'ia-pc-out'].forEach(h => { const el = document.getElementById(h); if (el && el.innerHTML.trim()) m.salida[h] = iaSnap(el); });
+  iaMemGuardar(IA_KEY);
+}
+let iaMemTimer = null;
+function iaMemProgramar() { clearTimeout(iaMemTimer); iaMemTimer = setTimeout(iaMemFotografiar, 250); }
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.ia-barra')) iaMemProgramar(); });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('.ia-barra')) iaMemProgramar(); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.ia-barra')) setTimeout(iaMemFotografiar, 0); });
+/* Escribe un resultado en memoria y, si la pantalla sigue siendo la de ese cliente, también en pantalla */
+function iaPublicar(k, host, html) {
+  const m = iaMemLeer(k);
+  m.salida[host] = html;
+  iaMemGuardar(k);
+  const el = document.getElementById(host);
+  if (el && IA_KEY === k) el.innerHTML = html;
+}
+/* Al volver a pintar la barra: recupera campos, resultados y el editor/plan con sus botones */
+function iaMemAplicar(cid) {
+  const k = 'fza:' + cid, m = iaMemLeer(k);
+  Object.entries(m.campos || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+  ['ia-out', 'ia-pc-out'].forEach(h => {
+    const el = document.getElementById(h);
+    if (!el || m.salida[h] == null) return;
+    let html = m.salida[h];
+    if (!IA_VUELO.has(k) && /Analizando…|Generando la planificación…/.test(html)) {
+      html = '<div class="ia-caja"><p class="muted">La consulta anterior se interrumpió. Vuelve a pulsar el botón.</p></div>';
+    }
+    el.innerHTML = html;
+  });
+  if (document.querySelector('#ia-pc-out .ia-edit')) iaPlanEditorActivar(cid);
+  if (m.plan && document.getElementById('ia-plan-add')) iaPlanActivar(cid, m.plan);
+}
 async function iaAnalizar(clienteId, host, pregunta) {
-  const caja = typeof host === 'string' ? $(host) : host;
-  caja.innerHTML = '<div class="ia-caja"><p class="muted">Analizando… puede tardar unos segundos.</p></div>';
+  const hostId = typeof host === 'string' ? host.replace('#', '') : host.id;
+  const k = 'fza:' + clienteId;
+  IA_VUELO.add(k);
+  iaPublicar(k, hostId, '<div class="ia-caja"><p class="muted">Analizando… puede tardar unos segundos.</p></div>');
   try {
     const [{ sesiones, info }, fz, bien] = await Promise.all([
       cargaSesionesCliente(clienteId),
@@ -176,15 +244,17 @@ async function iaAnalizar(clienteId, host, pregunta) {
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
     if (!String(j.texto || '').trim()) throw new Error('La IA no devolvió texto. Vuelve a pulsar Analizar.');
     const { texto, plan } = iaExtraerPlan(j.texto);
-    caja.innerHTML = `<div class="ia-caja"><div class="ia-cab"><b>🤖 Análisis</b><span class="muted">${new Date().toLocaleString('es-ES')}</span></div>
+    iaPublicar(k, hostId, `<div class="ia-caja"><div class="ia-cab"><b>🤖 Análisis</b><span class="muted">${new Date().toLocaleString('es-ES')}</span></div>
       <div class="ia-texto">${iaHTML(texto)}</div>
       <p class="muted ia-pie">Lo ha escrito una IA a partir de los números de carga, sin saber quién es el entrenado. Revísalo antes de aplicarlo: la decisión es tuya.</p></div>
-      ${plan ? iaPlanHTML(plan) : ''}`;
-    if (plan) iaPlanActivar(clienteId, plan);
+      ${plan ? iaPlanHTML(plan) : ''}`);
+    if (plan) { const m = iaMemLeer(k); m.plan = plan; iaMemGuardar(k); if (IA_KEY === k) iaPlanActivar(clienteId, plan); }
   } catch (e) {
     const falta = /ANTHROPIC_API_KEY|Falta la clave/.test(e.message);
-    caja.innerHTML = `<div class="ia-caja"><p class="muted">No se pudo analizar: ${esc(e.message)}</p>${
-      falta ? '<p class="muted">Añade tu clave en Supabase → Edge Functions → Secrets, con el nombre <b>ANTHROPIC_API_KEY</b>.</p>' : ''}</div>`;
+    iaPublicar(k, hostId, `<div class="ia-caja"><p class="muted">No se pudo analizar: ${esc(e.message)}</p>${
+      falta ? '<p class="muted">Añade tu clave en Supabase → Edge Functions → Secrets, con el nombre <b>ANTHROPIC_API_KEY</b>.</p>' : ''}</div>`);
+  } finally {
+    IA_VUELO.delete(k);
   }
 }
 
@@ -275,9 +345,10 @@ async function iaDatosCliente(clienteId) {
 function iaPlanCompletoActivar(clienteId) {
   const b = $('#ia-pc-b'); if (!b) return;
   b.onclick = async () => {
-    const out = $('#ia-pc-out');
+    const k = 'fza:' + clienteId;
     b.disabled = true; b.textContent = 'Generando… puede tardar un minuto';
-    out.innerHTML = '<p class="muted">Generando la planificación…</p>';
+    IA_VUELO.add(k);
+    iaPublicar(k, 'ia-pc-out', '<p class="muted">Generando la planificación…</p>');
     try {
       const datos = await iaDatosCliente(clienteId);
       const base = String(typeof SB_URL !== 'undefined' ? SB_URL : '').replace(/\/+$/, '');
@@ -298,12 +369,13 @@ function iaPlanCompletoActivar(clienteId) {
       });
       const j = await r.json().catch(() => ({ error: 'Respuesta ilegible del servidor' }));
       if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
-      out.innerHTML = iaAvisosHTML(j.avisos) + iaPlanEditorHTML(j.plan);
-      iaPlanEditorActivar(clienteId);
+      iaPublicar(k, 'ia-pc-out', iaAvisosHTML(j.avisos) + iaPlanEditorHTML(j.plan));
+      if (IA_KEY === k) iaPlanEditorActivar(clienteId);
     } catch (e) {
-      out.innerHTML = `<p class="muted">No se pudo generar: ${esc(e.message)}</p>`;
+      iaPublicar(k, 'ia-pc-out', `<p class="muted">No se pudo generar: ${esc(e.message)}</p>`);
     } finally {
       b.disabled = false; b.textContent = '🗓 Generar de nuevo';
+      IA_VUELO.delete(k);
     }
   };
 }
@@ -381,7 +453,9 @@ function iaBarra(clienteId) {
     <div id="ia-out"></div></div>${iaPlanCompletoHTML()}`;
 }
 function iaActivar(clienteId) {
+  IA_KEY = 'fza:' + clienteId;
   iaPlanCompletoActivar(clienteId);
+  iaMemAplicar(clienteId);
   const b = $('#ia-b');
   if (!b) return;
   b.onclick = async () => {
