@@ -484,7 +484,10 @@ html .login.card,html.oscuro .login{border:0}
         <input id="zona-max" type="number" step="any" placeholder="Máximo">
       </div>
       <button id="btn-zona">Guardar zona</button>
-      <button id="btn-zonas-perfil" class="sec">Calcular zonas desde el perfil</button>
+      <div class="row">
+        <select id="zona-base"><option value="ambas">FC y ritmo</option><option value="fc">Solo FC</option><option value="ritmo">Solo ritmo</option></select>
+        <button id="btn-zonas-perfil" class="sec">Regenerar desde el perfil</button>
+      </div>
       <div id="zonas"></div>
 
 </div>
@@ -789,7 +792,11 @@ html .login.card,html.oscuro .login{border:0}
           <span id="perfil-estado" class="muted"></span>
         </div>
         <h3>Mis zonas</h3>
-        <p class="muted">Se calculan solas a partir de tu perfil cada vez que lo guardas.</p>
+        <p class="muted">Se calculan a partir de tu perfil (pulsaciones y ritmo de umbral). Elige qué zonas quieres actualizar.</p>
+        <div class="row">
+          <select id="zona-base-a"><option value="ambas">FC y ritmo</option><option value="fc">Solo FC</option><option value="ritmo">Solo ritmo</option></select>
+          <button id="btn-zonas-a" class="sec">Actualizar mis zonas</button>
+        </div>
         <div id="zonas-a"></div>
       </div>
     </section>
@@ -2921,7 +2928,7 @@ function parseTiempo(txt) {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-function calcularZonas(f) {
+function calcularZonas(f, base = 'ambas') {
   const zonas = [];
   const fcMax = Number(f.fc_max) || null;
   const fcRep = Number(f.fc_reposo) || null;
@@ -2942,29 +2949,50 @@ function calcularZonas(f) {
     [[1.29, 1.45], [1.14, 1.29], [1.06, 1.14], [0.99, 1.06], [0.90, 0.99]].forEach((r, i) =>
       zonas.push({ tipo: 'ritmo', zona: i + 1, minimo: Math.round(U * r[0]), maximo: Math.round(U * r[1]) }));
   }
-  return zonas;
+  return base === 'ambas' ? zonas : zonas.filter(z => z.tipo === base);
 }
 
-async function volcarZonas(atletaId, perfil) {
-  const zonas = calcularZonas(perfil);
+async function volcarZonas(atletaId, perfil, base = 'ambas') {
+  const zonas = calcularZonas(perfil, base);
   if (!zonas.length) return 0;
-  const { error: e1 } = await sb.from('zonas').delete().eq('atleta_id', atletaId);
-  if (e1) throw e1;
+  const tipos = base === 'ambas' ? ['fc', 'ritmo'] : [base];
+  for (const t of tipos) {
+    const { error } = await sb.from('zonas').delete().eq('atleta_id', atletaId).eq('tipo', t);
+    if (error) throw error;
+  }
   const { error: e2 } = await sb.from('zonas').insert(zonas.map(z => ({ ...z, atleta_id: atletaId })));
   if (e2) throw e2;
   return zonas.length;
 }
 
+function nombreBase(base) { return base === 'fc' ? 'FC' : base === 'ritmo' ? 'ritmo' : 'FC y ritmo'; }
 $('btn-zonas-perfil').onclick = async () => {
+  const base = $('zona-base').value;
+  if (!confirm(`¿Regenerar las zonas de ${nombreBase(base)} desde el perfil? Sustituye las actuales de ese tipo.`)) return;
   const { data, error } = await sb.from('perfil_atleta').select('*')
     .eq('atleta_id', atletaActual.id).maybeSingle();
   if (error) return alert(error.message);
   if (!data) return alert('El atleta todavía no ha rellenado su perfil.');
   try {
-    const n = await volcarZonas(atletaActual.id, data);
-    if (!n) return alert('Faltan pulsaciones (máx., reposo o umbral) o ritmo de umbral en el perfil.');
+    const n = await volcarZonas(atletaActual.id, data, base);
+    if (!n) return alert('Faltan datos en el perfil para esas zonas (pulsaciones y/o ritmo de umbral).');
   } catch (e) { return alert(e.message); }
   cargarZonas();
+};
+
+$('btn-zonas-a').onclick = async () => {
+  if (!miAtleta) return;
+  const base = $('zona-base-a').value;
+  if (!confirm(`¿Actualizar tus zonas de ${nombreBase(base)} con tu perfil? Sustituye las actuales de ese tipo.`)) return;
+  const { data, error } = await sb.from('perfil_atleta').select('*')
+    .eq('atleta_id', miAtleta.id).maybeSingle();
+  if (error) return alert(error.message);
+  if (!data) return alert('Rellena primero tu perfil.');
+  try {
+    const n = await volcarZonas(miAtleta.id, data, base);
+    if (!n) return alert('Faltan datos en tu perfil para esas zonas (pulsaciones y/o ritmo de umbral).');
+  } catch (e) { return alert(e.message); }
+  cargarZonasAtleta();
 };
 
 async function cargarZonasAtleta() {
