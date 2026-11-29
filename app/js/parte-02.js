@@ -1391,7 +1391,6 @@ async function tabWhatsApp(clienteId,esAdmin,host="#tab"){
   // Mismo bloque de siempre (wa-bloque), con fondo sólido para que se vea sobre cualquier imagen
   const caja="background:#1d1f22;color:#f2f2f2;border-color:#25d366;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 2px 10px rgba(0,0,0,.35);text-align:center;margin:24px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px";
   let num=WA_ALEX, titulo="💬 Contactar a Alex por WhatsApp", boton="Abrir WhatsApp";
-  let texto="Hola Alex, soy "+((S&&S.perfil&&S.perfil.nombre)||"")+". Te escribo desde la app de Alex Training Lab.";
   if(esAdmin){
     const pf=(await db("GET","perfiles",`?id=eq.${clienteId}&select=nombre`).catch(()=>[]))[0]||{};
     const a=await leerAnamnesis(clienteId).catch(()=>({}));
@@ -1399,16 +1398,10 @@ async function tabWhatsApp(clienteId,esAdmin,host="#tab"){
     if(num.length===9) num="34"+num;
     titulo="💬 WhatsApp de "+esc(pf.nombre||"el cliente");
     boton="Abrir chat en WhatsApp";
-    texto="Hola "+(pf.nombre||"")+", soy Alex, tu entrenador. Te escribo desde la app de Alex Training Lab.";
   }
-  // Respuestas predeterminadas para el cliente (se abren ya escritas en WhatsApp)
-  const rapidas=esAdmin?"":[
-    ["No he podido acabar el entrenamiento","Hola Alex, no he podido acabar el entrenamiento de hoy. Te cuento: "],
-    ["Tengo una duda","Hola Alex, tengo una duda sobre mi entrenamiento: "],
-    ["He terminado el entrenamiento","Hola Alex, he terminado el entrenamiento de hoy. Mis sensaciones: "]
-  ].map(([l,t])=>`<a class="wa-btn wa-todo" href="https://wa.me/${num}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${l}</a>`).join(" ");
+  const rapidas="";
   const html=num
-    ? `<div class="wa-bloque" style="${caja}"><b>${titulo}</b> <a class="wa-btn wa-todo" href="https://wa.me/${num}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">${boton}</a>${rapidas?`<div style="width:100%;margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${rapidas}</div>`:""}</div>`
+    ? `<div class="wa-bloque" style="${caja}"><b>${titulo}</b> <a class="wa-btn wa-todo" href="https://wa.me/${num}" target="_blank" rel="noopener">${boton}</a>${rapidas?`<div style="width:100%;margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${rapidas}</div>`:""}</div>`
     : `<div class="wa-bloque" style="${caja}"><b>${titulo}</b><p style="margin:10px 0 0;color:#b8bec4">Todavía no hay teléfono de contacto.${esAdmin?" Añádelo en la valoración inicial del cliente (campo Teléfono) y vuelve a abrir esta pestaña.":""}</p></div>`;
   // El bloque va debajo del logo de fondo (cliente y entrenador), para que se vea y se pueda pulsar
   $(host).innerHTML=`<div class="wa-bajo-logo">${html}</div>`;
