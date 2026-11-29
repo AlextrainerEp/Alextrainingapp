@@ -483,6 +483,8 @@ html.embed .banner-mover{position:absolute!important;top:var(--modal-top,0px)!im
       <div class="card-ia">
         <h3>🤖 Propuesta con IA</h3>
         <p class="muted">Solo se envían cifras genéricas de entrenamiento de las últimas 12 semanas (volumen, sesiones, ritmo medio y zonas de ritmo). Nada de nombre, correo, anamnesis ni datos de salud ni pulsaciones.</p>
+        <label for="ia-res-ctx" class="muted" style="display:block;margin-top:8px">Objetivo o contexto (lo escribes tú; no pongas nombre ni diagnósticos)</label>
+        <textarea id="ia-res-ctx" rows="2" placeholder="Ej.: objetivo media maratón en abril; reducir volumen 2 semanas por molestia" style="width:100%;margin:4px 0"></textarea>
         <button id="btn-ia-res" type="button">Analizar con IA</button>
         <div id="ia-res-out"></div>
       </div>
@@ -2802,7 +2804,7 @@ async function iaResAnalizar() {
     const r = await fetch(`${SUPABASE_URL}/functions/v1/analizar-ia`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ datos, pregunta: '' })
+      body: JSON.stringify({ datos, pregunta: ($('ia-res-ctx').value || '').trim() })
     });
     const j = await r.json().catch(() => ({ error: 'Respuesta ilegible del servidor' }));
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
