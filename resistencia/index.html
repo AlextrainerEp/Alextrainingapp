@@ -362,6 +362,22 @@ html.embed .banner-mover{position:absolute!important;top:var(--modal-top,0px)!im
 .motiv .motiv-emo{font-size:52px;line-height:1}
 .motiv p{margin:0}
 .motiv button{margin-top:4px}
+
+/* Asistente de creación y plantillas (igual que en la app de fuerza) */
+.modal-card{max-width:620px;margin:0 auto;background:#fff;border-radius:12px;padding:18px}
+html.tema-niebla .modal-card{background:#171c21;color:#D9DDE0}
+.pl-desc{font-size:13px;background:rgba(184,134,11,.10);border-left:3px solid #b8860b;padding:8px 10px;border-radius:0 8px 8px 0;margin:8px 0}
+.pl-dias{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.pl-dias span{font-size:13px;opacity:.75;margin-right:4px}
+.pl-dia{border:1px solid rgba(0,0,0,.18);background:rgba(255,255,255,.8);color:inherit;border-radius:8px;padding:6px 10px;margin:0;width:auto;font:inherit;font-size:13px;cursor:pointer;opacity:.6}
+.pl-dia.on{opacity:1;font-weight:700;border-color:#b8860b;background:rgba(184,134,11,.18)}
+.lanzador{margin:10px 0 14px}
+.lanzador h3{margin:0 0 8px;font-size:15px}
+.lanzador-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.lanz{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;width:100%;padding:12px;border:1px solid #cfd4d8;border-radius:12px;background:#fff;color:#1d1f21;cursor:pointer;font:inherit}
+.lanz b{font-size:14.5px}
+.lanz span{font-size:12px;color:#5b6168;line-height:1.35}
+.lanz:hover{border-color:#b8860b}
 </style>
 </head>
 <body>
@@ -508,6 +524,16 @@ html.embed .banner-mover{position:absolute!important;top:var(--modal-top,0px)!im
 
 </div>
 <div class="subsec on" data-sub="calendario">
+      <div class="lanzador">
+        <h3>¿Qué quieres crear?</h3>
+        <div class="lanzador-grid">
+          <button class="lanz" data-lz="sesion"><b>🗓 Una sesión</b><span>Elige una sesión de la biblioteca y el día</span></button>
+          <button class="lanz" data-lz="plantilla"><b>📋 Plan con plantilla</b><span>Iniciación asfalto o trail, varias semanas de golpe</span></button>
+          <button class="lanz" data-lz="ia"><b>🤖 Propuesta con IA</b><span>Escribe tu idea o deja que la IA la revise con sus cifras</span></button>
+          <button class="lanz" data-lz="auto"><b>⚙️ Propuesta automática</b><span>Plan generado según nivel, días y lesión</span></button>
+          <button class="lanz" data-lz="pegar"><b>📥 Pegar sesión copiada</b><span>Copia una sesión y toca el día donde va</span></button>
+        </div>
+      </div>
       <h3>Calendario</h3>
       <div class="nav">
         <button id="semana-ant" class="sec">←</button>
@@ -3737,6 +3763,137 @@ async function cargarTests() {
 }
 
 /* ---------- PLANES POR NIVEL ---------- */
+
+/* ---------- Plan con plantilla (running) ---------- */
+const RES_PLANTILLAS = {
+  'res-asfalto': {
+    nombre: 'Carrera continua · Iniciación asfalto (8 semanas, 3 días)',
+    tipo: 'resistencia', semanas: 8, dias: [1, 3, 6],   // martes, jueves y domingo
+    descripcion: 'Entrada a la carrera continua. Casi todo en zona 1-2 (el 80 % del tiempo), una sesión con cambios suaves y una tirada larga que crece poco a poco. Subidas de volumen por debajo del 15 % y descarga en las semanas 4 y 8.',
+    sesion(sem, dia) {
+      const desc = sem === 3 || sem === 7;                 // semanas de descarga
+      const k = desc ? 0.75 : 1 + 0.10 * (sem - Math.floor(sem / 4));
+      const m = x => Math.max(10, Math.round(x * k / 5) * 5);
+      if (dia === 0) return { tipo: 'rodaje', nombre: 'Rodaje suave',
+        texto: 'Todo el rato en Z1: deberías poder hablar sin ahogarte. Si te falta aire, anda un minuto y sigue.',
+        pasos: [{ nombre: 'Rodaje', rep: 1, cantidad: m(25), unidad: 'min', zona: 1 }] };
+      if (dia === 1) return { tipo: 'rodaje', nombre: sem < 2 ? 'Rodaje con andar-correr' : 'Rodaje con cambios suaves',
+        texto: sem < 2 ? 'Alterna correr y andar. Lo importante es acabar entero, no rápido.'
+          : 'Tras calentar, mete bloques algo más vivos en Z3 sin llegar a asfixiarte, y recupera trotando.',
+        pasos: sem < 2
+          ? [{ nombre: 'Calentamiento', rep: 1, cantidad: 5, unidad: 'min', zona: 1 },
+             { nombre: 'Correr', rep: 6, cantidad: 3, unidad: 'min', zona: 2, rec: 2 },
+             { nombre: 'Vuelta a la calma', rep: 1, cantidad: 5, unidad: 'min', zona: 1 }]
+          : [{ nombre: 'Calentamiento', rep: 1, cantidad: 10, unidad: 'min', zona: 1 },
+             { nombre: 'Cambios', rep: desc ? 4 : 4 + sem, cantidad: 2, unidad: 'min', zona: 3, rec: 2 },
+             { nombre: 'Vuelta a la calma', rep: 1, cantidad: 8, unidad: 'min', zona: 1 }] };
+      return { tipo: 'tirada', nombre: 'Tirada larga',
+        texto: 'La sesión más importante de la semana. Ritmo tranquilo de principio a fin; el último tercio, algo más vivo si te sobra.',
+        pasos: [{ nombre: 'Tirada', rep: 1, cantidad: m(35), unidad: 'min', zona: 1 },
+                { nombre: 'Final algo más vivo', rep: 1, cantidad: desc ? 5 : 10, unidad: 'min', zona: 2 }] };
+    }
+  },
+  'res-trail': {
+    nombre: 'Trail · Iniciación en montaña (8 semanas, 3 días)',
+    tipo: 'resistencia', semanas: 8, dias: [1, 3, 6],
+    descripcion: 'Lo mismo que el plan de asfalto, pero con dos cosas propias del trail: subir andando rápido cuando la cuesta aprieta y bajar de forma progresiva para que las piernas aguanten el excéntrico. Descarga en las semanas 4 y 8.',
+    sesion(sem, dia) {
+      const desc = sem === 3 || sem === 7;
+      const k = desc ? 0.75 : 1 + 0.10 * (sem - Math.floor(sem / 4));
+      const m = x => Math.max(10, Math.round(x * k / 5) * 5);
+      if (dia === 0) return { tipo: 'rodaje', nombre: 'Rodaje suave en llano',
+        texto: 'Terreno fácil y zona 1. Sirve para acumular minutos sin castigar las piernas.',
+        pasos: [{ nombre: 'Rodaje', rep: 1, cantidad: m(25), unidad: 'min', zona: 1 }] };
+      if (dia === 1) return { tipo: 'series', nombre: 'Cuestas: subir y bajar',
+        texto: 'Sube a buen ritmo: si la cuesta pasa de unos 15 grados, andar rápido gasta menos que correr. Baja controlado, con pasos cortos y rápidos. La bajada es la que deja las piernas tocadas, así que no la fuerces.',
+        pasos: [{ nombre: 'Calentamiento', rep: 1, cantidad: 12, unidad: 'min', zona: 1 },
+                { nombre: 'Subida (corriendo o andando rápido)', rep: desc ? 4 : 4 + sem, cantidad: 2, unidad: 'min', zona: 4, rec: 3 },
+                { nombre: 'Vuelta a la calma', rep: 1, cantidad: 8, unidad: 'min', zona: 1 }] };
+      return { tipo: 'tirada', nombre: 'Tirada larga con desnivel',
+        texto: 'Por terreno parecido al de tu carrera. Sube andando lo que haga falta y baja sin frenar en exceso, pero sin lanzarte.',
+        pasos: [{ nombre: 'Tirada', rep: 1, cantidad: m(40), unidad: 'min', zona: 1 },
+                { nombre: 'Subidas incluidas', rep: 1, cantidad: desc ? 8 : 12, unidad: 'min', zona: 2 }] };
+    }
+  }
+};
+function rPlFecha(inicio, semana, diaSemana) {
+  const d = new Date(inicio + 'T00:00:00');
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setDate(d.getDate() + semana * 7 + diaSemana);
+  return iso(d);
+}
+async function rPlCrear(clave, atletaId, inicio, dias) {
+  const P = RES_PLANTILLAS[clave];
+  const diasUso = (dias && dias.length ? dias : P.dias).slice(0, 7).sort((a, b) => a - b);
+  const filas = [];
+  for (let sem = 0; sem < P.semanas; sem++) {
+    diasUso.forEach((dw, i) => {
+      const s = P.sesion(sem, i);
+      filas.push({ atleta_id: atletaId, fecha: rPlFecha(inicio, sem, dw), tipo: s.tipo,
+        descripcion: s.nombre + (s.texto ? ' — ' + s.texto : ''), pasos: s.pasos,
+        duracion_min: s.pasos.reduce((a, p) => a + (p.cantidad || 0) * (p.rep || 1) + (p.rec ? p.rec * ((p.rep || 1) - 1) : 0), 0),
+        estado: 'pendiente' });
+    });
+  }
+  const { error } = await sb.from('sesiones_planificadas').insert(filas);
+  if (error) throw error;
+  return filas.length;
+}
+function rPlPanel(atletaId) {
+  const ov = document.createElement('div');
+  ov.className = 'modal';
+  const lunesProx = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - (d.getDay() || 7)) % 7 || 7)); return iso(d); })();
+  const nombreAt = (atletaActual && atletaActual.nombre) || 'este atleta';
+  let clave = 'res-asfalto', dias = RES_PLANTILLAS[clave].dias.slice();
+  const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const pintar = () => {
+    const P = RES_PLANTILLAS[clave];
+    ov.innerHTML = `<div class="modal-card">
+      <h3>Planificación tipo</h3>
+      <p class="muted">Crea un plan completo para ${escTxt(nombreAt)}. Luego puedes cambiar lo que quieras sesión a sesión.</p>
+      <label>Plantilla <select id="pl-sel">${Object.entries(RES_PLANTILLAS).map(([k, v]) => `<option value="${k}"${k === clave ? ' selected' : ''}>${escTxt(v.nombre)}</option>`).join('')}</select></label>
+      <p class="pl-desc">${escTxt(P.descripcion)}</p>
+      <label>Empezar la semana del <input type="date" id="pl-ini" value="${lunesProx}"></label>
+      <div class="pl-dias"><span>Días de entrenamiento</span>${DIAS.map((d, i) => `<button type="button" class="pl-dia${dias.includes(i) ? ' on' : ''}" data-d="${i}">${d}</button>`).join('')}</div>
+      <p class="muted" id="pl-res"></p>
+      <div class="row" style="margin-top:12px"><button class="gold" id="pl-crear">Crear plan</button><button class="sec" id="pl-cerrar">Cancelar</button><span class="msg" id="pl-msg"></span></div>
+      <p class="muted">Se añaden al calendario como sesiones nuevas; no se borra ni se toca nada de lo que ya tenga.</p></div>`;
+    const n = P.semanas * (dias.length || P.dias.length);
+    $('pl-res').textContent = `${P.semanas} semanas · ${dias.length || P.dias.length} sesiones por semana · ${n} sesiones en total.`;
+    $('pl-sel').onchange = e => { clave = e.target.value; dias = RES_PLANTILLAS[clave].dias.slice(); pintar(); };
+    ov.querySelectorAll('.pl-dia').forEach(b => b.onclick = () => {
+      const d = +b.dataset.d;
+      dias = dias.includes(d) ? dias.filter(x => x !== d) : [...dias, d].sort((a, b2) => a - b2);
+      pintar();
+    });
+    $('pl-cerrar').onclick = () => ov.remove();
+    $('pl-crear').onclick = async () => {
+      const msg = $('pl-msg'), ini = $('pl-ini').value;
+      if (!ini) { msg.textContent = 'Elige la semana de inicio'; msg.className = 'msg err'; return; }
+      if (!dias.length) { msg.textContent = 'Marca al menos un día'; msg.className = 'msg err'; return; }
+      msg.textContent = 'Creando…'; msg.className = 'msg';
+      try {
+        const n2 = await rPlCrear(clave, atletaId, ini, dias);
+        ov.remove();
+        semanaInicio = lunesDe(new Date(ini + 'T00:00:00'));
+        cargarSemana();
+        alert(`Plan creado: ${n2} sesión(es) añadidas`);
+      } catch (e) { msg.textContent = 'No se pudo crear: ' + (e.message || e); msg.className = 'msg err'; }
+    };
+  };
+  document.body.appendChild(ov);
+  pintar();
+}
+
+/* ---------- Asistente «¿Qué quieres crear?» (mismas tarjetas que en fuerza) ---------- */
+document.querySelectorAll('[data-lz]').forEach(b => b.onclick = () => {
+  const k = b.dataset.lz;
+  if (k === 'sesion') { $('cal-lib').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('cal-lib').focus(); }
+  if (k === 'plantilla') { if (!atletaActual) return alert('Abre primero la ficha de un atleta.'); rPlPanel(atletaActual.id); }
+  if (k === 'ia') { mostrarSub('tests'); $('btn-ia-res').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (k === 'auto') { if (!atletaActual) return alert('Abre primero la ficha de un atleta.'); mostrarSub('tests'); generarPropuesta(atletaActual.id); }
+  if (k === 'pegar') { alert(portapapeles ? 'Toca el día del calendario donde quieras pegar la sesión copiada.' : 'Primero copia una sesión con «Copiar» en la lista del calendario.'); }
+});
 
 /* ---------- PLAN PROPUESTO (motor) ---------- */
 const cajaPlanes = document.createElement('div');
