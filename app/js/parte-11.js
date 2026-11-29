@@ -219,3 +219,123 @@ function plPanel(cliente, alTerminar) {
   document.body.appendChild(ov);
   pintar();
 }
+
+/* ---------- Propuesta automática (mismo motor que en resistencia) ---------- */
+function paIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function paSumar(d,n){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x}
+function paLunes(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return paSumar(x,-((x.getDay()+6)%7))}
+async function propAutoPanel(c, alTerminar){
+  const atletaId = await asegurarFichaRes(c);
+  if(!atletaId) return;
+  const M = await import('../resistencia/motor.mjs');
+  const ov = document.createElement('div');
+  ov.className = 'modal';
+  ov.innerHTML = `<div class="modal-card" style="max-width:640px">
+    <h3>Propuesta automática</h3>
+    <p class="muted">El motor propone un plan de running según nivel, días disponibles, historial y lesión. Lo revisas antes de autorizarlo; al autorizarlo sus sesiones pasan al calendario.</p>
+    <div class="row"><button class="gold" id="pa-gen">Generar propuesta</button><button class="sec" id="pa-cerrar">Cerrar</button></div>
+    <p class="msg" id="pa-msg"></p><div id="pa-lista"></div></div>`;
+  document.body.appendChild(ov);
+  const msg = t => { const m = ov.querySelector('#pa-msg'); m.textContent = t; };
+  ov.querySelector('#pa-cerrar').onclick = () => { ov.remove(); if (alTerminar) alTerminar(); };
+
+  const pintarLista = async () => {
+    const lista = ov.querySelector('#pa-lista');
+    const planes = await db('GET', 'planes_atleta', `?atleta_id=eq.${atletaId}&order=created_at.desc`).catch(() => []);
+    lista.innerHTML = '';
+    if (!planes.length) { lista.innerHTML = '<p class="muted">Todavía no hay propuestas para este atleta.</p>'; return; }
+    planes.forEach(p => {
+      const sesiones = (p.contenido && p.contenido.sesiones) || [];
+      const d = document.createElement('div');
+      d.className = 'zona';
+      d.innerHTML = `<div>${esc(String(p.created_at).slice(0, 10))} · ${esc(p.estado)} · ${sesiones.length} sesiones</div>`;
+      (p.avisos || []).forEach(a => { const x = document.createElement('div'); x.className = 'muted'; x.textContent = '⚠ ' + a; d.appendChild(x); });
+      const ver = document.createElement('button'); ver.className = 'mini sec'; ver.type = 'button'; ver.textContent = 'Ver sesiones';
+      ver.onclick = () => {
+        const viejo = d.querySelector('.plan-detalle');
+        if (viejo) { viejo.remove(); return; }
+        const det = document.createElement('div'); det.className = 'plan-detalle';
+        const dias = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
+        [...new Set(sesiones.map(s => s.semana))].forEach(w => {
+          const h = document.createElement('h4'); h.textContent = 'Semana ' + w; det.appendChild(h);
+          sesiones.filter(s => s.semana === w).forEach(s => {
+            const x = document.createElement('div'); x.className = 'zona';
+            x.textContent = `${dias[s.dia_semana] || ''} · ${s.nombre} · ${s.duracion_min} min · RPE ${s.rpe_objetivo}${s.doble_umbral ? ' · doble umbral' : ''}`;
+            det.appendChild(x);
+          });
+        });
+        d.appendChild(det);
+      };
+      d.appendChild(ver);
+      if (p.estado === 'borrador') {
+        const ok = document.createElement('button'); ok.className = 'mini'; ok.type = 'button'; ok.textContent = 'Autorizar';
+        ok.onclick = () => paAutorizar(p, atletaId, M, pintarLista, msg);
+        const del = document.createElement('button'); del.className = 'mini danger'; del.type = 'button'; del.textContent = 'Borrar';
+        del.onclick = async () => {
+          if (!confirm('¿Borrar este borrador?')) return;
+          try { await db('DELETE', 'planes_atleta', `?id=eq.${p.id}`, null, 'return=minimal'); pintarLista(); }
+          catch (e) { alert(e.message); }
+        };
+        d.append(ok, del);
+      }
+      lista.appendChild(d);
+    });
+  };
+
+  ov.querySelector('#pa-gen').onclick = async () => {
+    msg('Generando…');
+    try {
+      const [at] = await db('GET', 'atletas', `?id=eq.${atletaId}&select=nivel,lesion_activa`);
+      const [pf] = await db('GET', 'perfil_atleta', `?atleta_id=eq.${atletaId}&select=dias_disponibles,km_semana_actual`).catch(() => []);
+      if (!at || !at.nivel) return msg('Antes hay que fijar el nivel del atleta: haz un test o ponlo en su ficha.');
+      const desde = paIso(paSumar(new Date(), -120));
+      const acts = await db('GET', 'actividades', `?atleta_id=eq.${atletaId}&fecha=gte.${desde}&select=fecha,duracion_s`).catch(() => []);
+      const porSemana = {};
+      (acts || []).forEach(a => {
+        const k = paIso(paLunes(new Date(a.fecha + 'T00:00:00')));
+        porSemana[k] = (porSemana[k] || 0) + (Number(a.duracion_s) || 0) / 60;
+      });
+      const historial = Object.keys(porSemana).sort().map(k => ({ minutos: Math.round(porSemana[k]) }));
+      const plan = M.generarBorrador({
+        nivel: at.nivel,
+        dias_disponibles: pf ? pf.dias_disponibles : 0,
+        km_semana_actual: pf ? pf.km_semana_actual : null,
+        semanas_historial: historial.length,
+        lesion_activa: at.lesion_activa
+      }, { historial });
+      await db('POST', 'planes_atleta', '', { atleta_id: atletaId, estado: 'borrador', contenido: plan, avisos: plan.avisos }, 'return=minimal');
+      msg('');
+      pintarLista();
+    } catch (e) { msg(e.message || String(e)); }
+  };
+  pintarLista();
+}
+
+async function paAutorizar(p, atletaId, M, recargar, msg){
+  if (!confirm('¿Autorizar este plan? Sus sesiones pasarán al calendario del atleta.')) return;
+  let aut;
+  try { aut = M.autorizar(p.contenido, S.user.id); } catch (e) { return alert(e.message); }
+  const inicio = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - (d.getDay() || 7)) % 7 || 7)); return d; })();
+  try {
+    const [bloque] = await db('POST', 'bloques', '', {
+      atleta_id: atletaId,
+      nombre: `Plan propuesto · ${aut.nivel} · ${aut.semanas} semanas`,
+      fecha_inicio: paIso(inicio),
+      fecha_fin: paIso(paSumar(inicio, aut.semanas * 7 - 1))
+    }, 'return=representation');
+    const filas = aut.sesiones.map(s => ({
+      atleta_id: atletaId, bloque_id: bloque.id,
+      fecha: paIso(paSumar(inicio, (s.semana - 1) * 7 + (s.dia_semana - 1))),
+      tipo: s.tipo,
+      descripcion: `${s.nombre} — RPE objetivo ${s.rpe_objetivo}`,
+      duracion_min: s.duracion_min
+    }));
+    await db('POST', 'sesiones_planificadas', '', filas, 'return=minimal');
+    await db('PATCH', 'planes_atleta', `?id=eq.${p.id}`, {
+      estado: 'autorizado', contenido: aut,
+      autorizado_por: aut.autorizado_por, autorizado_at: new Date().toISOString()
+    }, 'return=minimal');
+    alert(`Plan autorizado: ${filas.length} sesiones desde el ${paIso(inicio)}.`);
+    recargar();
+  } catch (e) { alert(e.message || String(e)); }
+}

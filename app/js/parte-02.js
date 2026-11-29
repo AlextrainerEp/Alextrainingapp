@@ -2093,9 +2093,9 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
           <button class="lanz" data-nuevaday><b>🗓 Una sesión</b><span>En el día que tienes seleccionado</span></button>
           <button class="lanz" data-plantillas><b>📋 Plan con plantilla</b><span>Iniciación, fuerza, asfalto o trail</span></button>
           <button class="lanz" data-lzia><b>🤖 Propuesta con IA</b><span>Escribe tu idea o deja que la IA la diseñe con sus cifras</span></button>
-          ${RES_ACTIVA?`<button class="lanz" data-irres><b>🏃 Running / trail</b><span>Pasos por zona, Strava y tests</span></button>`:""}
+          <button class="lanz" data-auto><b>⚙️ Propuesta automática</b><span>Plan generado según nivel, días y lesión</span></button>
           <button class="lanz" data-pegday><b>📥 Pegar sesión copiada</b><span>Desde el portapapeles</span></button>
-        </div></div>`:""}
+        </div>${RES_ACTIVA?`<p class="muted"><button class="mini sec" data-irres>🏃 Ir a running / trail (pasos por zona, Strava, tests)</button></p>`:""}</div>`:""}
       ${admin?`<div class="borrado-bar row">
         <button class="${modoSel?"gold":"sec"}" data-selmodo>${modoSel?"✓ Seleccionando días…":"☑ Seleccionar días para borrar"}</button>
         <button class="sec" data-borrado>🗑 Borrar varias…</button>
@@ -2178,6 +2178,12 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       q("[data-borrado]").onclick=()=>{verBorrado=!verBorrado;verSemana=false;modoSel=false;selDias.clear();pintar()};
       q("[data-semana]").onclick=()=>{verSemana=!verSemana;verBorrado=false;modoSel=false;selDias.clear();pintar()};
       if(q("[data-irres]")) q("[data-irres]").onclick=()=>{if(window.__verRes) window.__verRes()};
+      if(q("[data-auto]")) q("[data-auto]").onclick=async()=>{
+        let c=null;
+        try{[c]=await db("GET","perfiles",`?id=eq.${clienteId}&select=id,nombre,email,modulos`)}catch(e){}
+        if(!c) c={id:clienteId,nombre:""};
+        propAutoPanel(c);
+      };
       if(q("[data-plantillas]")) q("[data-plantillas]").onclick=async()=>{
         let c=null;
         try{[c]=await db("GET","perfiles",`?id=eq.${clienteId}&select=id,nombre,modulos`)}catch(e){}
