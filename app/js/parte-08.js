@@ -278,7 +278,23 @@ async function pintarStravaCliente(box, clienteId) {
       const enlace = a.strava_id ? ` · <a href="https://www.strava.com/activities/${esc(String(a.strava_id))}" target="_blank" rel="noopener">Ver en Strava</a>` : '';
       return `<div class="zona"><b>${esc(String(a.fecha || ''))} · ${esc(a.nombre || a.tipo || 'Actividad')}</b><div class="muted">${esc(det)}${enlace}</div></div>`;
     }).join('');
-    box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">Estado: ${at.strava_conectado ? 'conectado' : 'no conectado'}</p>${filas || '<p class="muted">Sin actividades de Strava todavía.</p>'}</div>`;
+    box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">Estado: ${at.strava_conectado ? 'conectado' : 'no conectado'}</p>
+      <div class="row"><button class="sec" type="button" data-sync-strava>Sincronizar Strava</button></div>
+      ${filas || '<p class="muted">Sin actividades de Strava todavía.</p>'}</div>`;
+    box.querySelector('[data-sync-strava]').onclick = async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Sincronizando…';
+      try {
+        const r = await fetch(`${SB_URL}/functions/v1/strava-funcion-ts`, {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (S.access || SB_KEY) },
+          body: JSON.stringify({ accion: 'sincronizar', atleta_id: at.id })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.error) throw new Error(j.error || 'Error ' + r.status);
+        alert(`${j.actividades} actividades de los últimos 30 días. ${j.marcadas} sesiones marcadas como hechas.`);
+      } catch (err) { alert(err.message); }
+      pintarStravaCliente(box, clienteId);
+    };
   } catch (e) {
     box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">No se pudo cargar: ${esc(e.message)}</p></div>`;
   }

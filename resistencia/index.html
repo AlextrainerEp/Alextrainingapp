@@ -2791,7 +2791,7 @@ function abrirFicha(atleta) {
   cargarMetricasTrainer(atleta.id);
   cargarFormaTrainer(atleta.id);
   cargarBloques();
-  $('btn-strava-sync-t').classList.toggle('oculto', !atleta.strava_conectado);
+  $('btn-strava-sync-t').classList.remove('oculto');   // siempre visible para el entrenador; si el atleta no tiene Strava, la función avisa
   pintarActividades($('actividades-t'), atleta.id);
   cargarZonas();
   cargarTests();
