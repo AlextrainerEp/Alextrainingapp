@@ -307,6 +307,7 @@ body.cli .card{background:rgba(255,255,255,.85);backdrop-filter:none;-webkit-bac
 .obj-ayuda{font-size:13px;color:#555;margin:8px 0 0;line-height:1.4}
 .res-desc .tl{margin:2px 0;line-height:1.45}
 .res-desc .tl b{color:#1d1f21}
+html.oscuro .res-desc .tl b{color:#e4e7ea}
 .borrado-bar{gap:8px;margin:0 0 10px}
 .sel-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin-bottom:10px;border:2px solid #c0392b}
 .sel-bar span{flex:1 1 220px}
