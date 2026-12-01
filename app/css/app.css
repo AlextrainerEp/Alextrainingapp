@@ -918,3 +918,9 @@ html body .wa-bajo-logo{padding-top:calc(min(80vw,600px)*0.37 + 16px)}
 /* Cabecera de microciclo dentro de la lista del calendario (entrenador y entrenado) */
 .micro-cab{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b5210;margin:10px 0 2px}
 html.oscuro .micro-cab{color:#d8b45a}
+
+/* Superseries en la parte principal: recuadro por letra (A1+A2, B1+B2+B3…) */
+.ss-grupo{border:1px solid #c5c9cc;border-left:4px solid #d8b45a;border-radius:8px;padding:4px 6px;margin:8px 0}
+.ss-cab{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b5210;margin:4px 2px}
+html.oscuro .ss-grupo{border-color:#3a4147}
+html.oscuro .ss-cab{color:#d8b45a}

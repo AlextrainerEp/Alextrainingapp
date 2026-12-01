@@ -644,7 +644,7 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
     if(itemsRes.length&&!itemsFza.length) return cab+itemsRes.map(tarjeta).join("");
     const gItems=itemsFza;
     const cab2=(!plan&&gItems.length)?`<div class="ghead2"><span>Ejercicio</span><span>Series</span><span>Reps</span><span>Carga</span><span>Estado</span><span>RIR</span><span>RPE</span></div>`:"";
-    return cab+itemsRes.map(tarjeta).join("")+cab2+gItems.map(({x,bi,ei},idx)=>{const e=normEj(x),k=bi+"-"+ei,r=R[k]||{};const sep=idx>0&&letra(x)!==letra(gItems[idx-1].x)?" sep":"";
+    const filasF=gItems.map(({x,bi,ei},idx)=>{const e=normEj(x),k=bi+"-"+ei,r=R[k]||{};const sep=idx>0&&letra(x)!==letra(gItems[idx-1].x)?" sep":"";
       const dosis=[e.ser,e.rep].filter(v=>String(v).trim()!=="").map(v=>esc(String(v))).join(" × ");
       if(plan){
         const hecho=[r.rir!==undefined&&r.rir!==""?`RIR ${esc(String(r.rir).replace(".",","))}`:"",r.rpe!==undefined&&r.rpe!==""?`RPE ${esc(String(r.rpe).replace(".",","))}`:""].filter(Boolean).join(" · ");
@@ -671,7 +671,8 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
       ${pick(k,"rir",r.rir,false,editable,e.rir)}
       ${pick(k,"rpe",r.rpe,true,editable,e.rpe)}
       ${det?`<div class="gdet">${det}</div>`:""}
-    </div>`}).join("");
+    </div>`});
+    return cab+itemsRes.map(tarjeta).join("")+cab2+agruparSS(gItems,filasF);
   }).join("");
   const hayObj=grupos.some(g=>g.items.some(({x})=>{const e=normEj(x);const res=/['’′]|\bmin\b|\bkm\b|\d\s*h\b/i.test(String(e.rep))||/\bZ\s?[1-8]\b|\bFC\b|min\/km|ritmo/i.test(String(e.int));return !res&&(e.rir||e.rpe)}));
   if(plan) return `<div class="plan-edit">`+bloques+`</div>`+`<p class="obj-ayuda">Puedes escribir directamente en <b>Ejercicio</b>, <b>Series</b>, <b>Reps</b>, <b>Intensidad</b>, <b>Enlace del vídeo</b>, <b>RIR</b> y <b>RPE</b>, y guardar con «Guardar cambios». Para añadir o quitar ejercicios y bloques, usa «Editar».</p>`+`<div class="muted" style="margin-top:10px">Comentario del entrenamiento</div><textarea data-k="s" data-f="com" placeholder="Cómo ha ido la sesión" rows="2">${esc((R.s||{}).com)}</textarea>`;
@@ -1943,6 +1944,13 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
 let CAL_OCULTO=false;
 const pantallaPequena=()=>window.innerWidth<760||window.innerHeight<720;
 let RES_ACTIVA=false;
+// Superseries: los ejercicios de la misma letra (A1+A2, o B1+B2+B3) van dentro de un mismo recuadro
+function agruparSS(items,filas){
+  const letraDe=x=>String((normEj(x).cod)||"").replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase();
+  const grupos=[];
+  items.forEach((it,i)=>{const l=letraDe(it.x);const ult=grupos[grupos.length-1];if(ult&&l&&ult.l===l)ult.h.push(filas[i]);else grupos.push({l,h:[filas[i]]})});
+  return grupos.map(g=>g.l&&g.h.length>1?`<div class="ss-grupo"><div class="ss-cab">Superserie ${g.l} · ${g.h.length} ejercicios</div>${g.h.join("")}</div>`:g.h.join("")).join("");
+}
 // Microciclo de una sesión (columna sesiones.microciclo). Acepta "2" o "Microciclo 2" y devuelve "2"
 function limpiaMicro(t){return String(t||"").replace(/^\s*microciclo\s*/i,"").trim()}
 // Lista del mes con una cabecera «Microciclo X» cada vez que cambia el microciclo
