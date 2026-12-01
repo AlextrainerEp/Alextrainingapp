@@ -442,7 +442,7 @@ async function iaPlanAnadir(clienteId) {
   } catch (e) { msg.textContent = 'No se pudo añadir: ' + e.message; msg.className = 'msg err'; }
 }
 
-/** Barra con el botón y el recuadro de pregunta, para la pestaña de Carga. */
+/** Barra con el botón y el recuadro de pregunta, para la pestaña de Carga (solo análisis). */
 function iaBarra(clienteId) {
   return `<div class="card ia-barra">
     <div class="row"><button class="gold" id="ia-b">🤖 Analizar con IA</button>
@@ -450,11 +450,19 @@ function iaBarra(clienteId) {
     <label class="muted" for="ia-q" style="display:block;margin-top:8px">Tu propuesta o lo que quieres que revise la IA (opcional). Escribe el entrenamiento que quieres; la IA lo desarrolla o lo revisa.</label>
     <textarea id="ia-q" rows="5" placeholder="Ej.: lunes fuerza tren inferior con sentadilla 4x6; miércoles series de 8x400; viernes fuerza tren superior. Revísalo según sus cifras." style="width:100%;min-height:110px;margin:4px 0"></textarea>
     <p class="muted">Se mandan solo cifras de entrenamiento: nada de nombre, correo, anamnesis ni datos de salud.</p>
-    <div id="ia-out"></div></div>${iaPlanCompletoHTML()}`;
+    <div id="ia-out"></div></div>`;
+}
+/** Pestaña «Planificar»: días de fuerza y de carrera, generación con IA, edición y envío al entrenado, en un solo sitio. */
+function tabPlanificar(host, clienteId, nombre) {
+  IA_KEY = 'fza:' + clienteId;
+  $(host).innerHTML = `<div class="ia-planificar">
+    <p class="muted">Planifica el mes de ${esc(nombre || 'este cliente')}: elige sus días de fuerza y de carrera, genera el plan, revísalo y envíalo a su calendario.</p>
+    ${iaPlanCompletoHTML()}</div>`;
+  iaPlanCompletoActivar(clienteId);
+  iaMemAplicar(clienteId);
 }
 function iaActivar(clienteId) {
   IA_KEY = 'fza:' + clienteId;
-  iaPlanCompletoActivar(clienteId);
   iaMemAplicar(clienteId);
   const b = $('#ia-b');
   if (!b) return;

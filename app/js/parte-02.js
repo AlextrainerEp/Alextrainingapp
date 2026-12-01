@@ -1259,7 +1259,7 @@ async function fichaCliente(id){
   const [c]=await db("GET","perfiles",`?id=eq.${id}&select=*`);
   const ses=await db("GET","sesiones",`?cliente_id=eq.${id}&order=created_at.desc&select=*`);
   shell(`<div id="tab"></div>`,c);
-  navSet(`<button id="volver">← Clientes</button><button id="ta" class="on">Entrenamientos</button><button id="tf">📈 Carga</button><button id="tb">Anamnesis</button><button id="tc">Historial</button><button id="td">💬 WhatsApp</button>`);
+  navSet(`<button id="volver">← Clientes</button><button id="ta" class="on">Entrenamientos</button><button id="tp">🗓 Planificar</button><button id="tf">📈 Carga</button><button id="tb">Anamnesis</button><button id="tc">Historial</button><button id="td">💬 WhatsApp</button>`);
   $("#volver").onclick=listaClientes;
 
   const verEntrenos=()=>{
@@ -1329,7 +1329,8 @@ async function fichaCliente(id){
   };
   window.__verRes=verRes;
   const verCarga=()=>tabCarga("#tab",id,c.nombre);
-  pestanas(["ta","tf","tb","tc","td"],[verEntrenos,verCarga,verAnam,verHist,verMsgs]);
+  const verPlanificar=()=>tabPlanificar("#tab",id,c.nombre);
+  pestanas(["ta","tp","tf","tb","tc","td"],[verEntrenos,verPlanificar,verCarga,verAnam,verHist,verMsgs]);
   verEntrenos();
   refrescarBadges();
 }
@@ -2092,7 +2093,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         <div class="lanzador-grid">
           <button class="lanz" data-nuevaday><b>🗓 Una sesión</b><span>En el día que tienes seleccionado</span></button>
           <button class="lanz" data-plantillas><b>📋 Plan con plantilla</b><span>Iniciación, fuerza, asfalto o trail</span></button>
-          <button class="lanz" data-lzia><b>🤖 Planificación con IA</b><span>Abre la planificación del entrenado (días de fuerza y carrera) en Carga</span></button>
+          <button class="lanz" data-lzia><b>🤖 Planificación con IA</b><span>Abre la pestaña Planificar: días de fuerza y carrera, plan del mes y envío</span></button>
           <button class="lanz" data-auto><b>⚙️ Propuesta automática</b><span>Plan generado según nivel, días y lesión</span></button>
           <button class="lanz" data-pegday><b>📥 Pegar sesión copiada</b><span>Desde el portapapeles</span></button>
         </div>${RES_ACTIVA?`<p class="muted"><button class="mini sec" data-irres>🏃 Ir a running / trail (pasos por zona, Strava, tests)</button></p>`:""}</div>`:""}
@@ -2397,7 +2398,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
           await tabEntrenosCal(host,clienteId,admin,di?isoLocal(di):diaSel,"Entreno creado en el calendario");
         },opc);
       };
-      const bi=cont.querySelector("[data-lzia]"); if(bi) bi.onclick=()=>{const t=document.getElementById("tf"); if(t) t.click();};
+      const bi=cont.querySelector("[data-lzia]"); if(bi) bi.onclick=()=>{const t=document.getElementById("tp"); if(t) t.click();};
       const bn=cont.querySelector("[data-nuevaday]"); if(bn) bn.onclick=()=>nuevaEnDia({texto:true});
       const bp=cont.querySelector("[data-pegday]"); if(bp) bp.onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}nuevaEnDia({texto:true,pegar:t})};
       const editarSes=(id,opc)=>{
