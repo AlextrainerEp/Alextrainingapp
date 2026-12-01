@@ -2093,7 +2093,8 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         <div class="lanzador-grid">
           <button class="lanz" data-nuevaday><b>🗓 Una sesión</b><span>En el día que tienes seleccionado</span></button>
           <button class="lanz" data-plantillas><b>📋 Plan con plantilla</b><span>Iniciación, fuerza, asfalto o trail</span></button>
-          <button class="lanz" data-lzia><b>🤖 Planificación con IA</b><span>Abre la pestaña Planificar: días de fuerza y carrera, plan del mes y envío</span></button>
+          <button class="lanz" data-lzia><b>🤖 Propuesta con IA</b><span>Elige días de fuerza y de carrera, genera el plan del mes y envíalo</span></button>
+          <button class="lanz" data-analisis><b>🔬 Análisis de entrenamiento con IA</b><span>Revisa su carga y propone mejoras al plan</span></button>
           <button class="lanz" data-auto><b>⚙️ Propuesta automática</b><span>Plan generado según nivel, días y lesión</span></button>
           <button class="lanz" data-pegday><b>📥 Pegar sesión copiada</b><span>Desde el portapapeles</span></button>
         </div>${RES_ACTIVA?`<p class="muted"><button class="mini sec" data-irres>🏃 Ir a running / trail (pasos por zona, Strava, tests)</button></p>`:""}</div>`:""}
@@ -2180,10 +2181,12 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       q("[data-semana]").onclick=()=>{verSemana=!verSemana;verBorrado=false;modoSel=false;selDias.clear();pintar()};
       if(q("[data-irres]")) q("[data-irres]").onclick=()=>{if(window.__verRes) window.__verRes()};
       if(q("[data-auto]")) q("[data-auto]").onclick=async()=>{
-        let c=null;
-        try{[c]=await db("GET","perfiles",`?id=eq.${clienteId}&select=id,nombre,email,modulos`)}catch(e){}
-        if(!c) c={id:clienteId,nombre:""};
-        propAutoPanel(c);
+        try{
+          let c=null;
+          try{[c]=await db("GET","perfiles",`?id=eq.${clienteId}&select=id,nombre,email,modulos`)}catch(e){}
+          if(!c) c={id:clienteId,nombre:""};
+          await propAutoPanel(c);
+        }catch(e){ alert("No se pudo abrir la propuesta automática: "+(e.message||e)); }
       };
       if(q("[data-plantillas]")) q("[data-plantillas]").onclick=async()=>{
         let c=null;
@@ -2399,6 +2402,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         },opc);
       };
       const bi=cont.querySelector("[data-lzia]"); if(bi) bi.onclick=()=>{const t=document.getElementById("tp"); if(t) t.click();};
+      const ban=cont.querySelector("[data-analisis]"); if(ban) ban.onclick=()=>{const t=document.getElementById("tf"); if(t) t.click();};
       const bn=cont.querySelector("[data-nuevaday]"); if(bn) bn.onclick=()=>nuevaEnDia({texto:true});
       const bp=cont.querySelector("[data-pegday]"); if(bp) bp.onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}nuevaEnDia({texto:true,pegar:t})};
       const editarSes=(id,opc)=>{

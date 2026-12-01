@@ -226,7 +226,7 @@ function paSumar(d,n){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate())
 function paLunes(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return paSumar(x,-((x.getDay()+6)%7))}
 async function propAutoPanel(c, alTerminar){
   const atletaId = await asegurarFichaRes(c);
-  if(!atletaId) return;
+  if(!atletaId){ alert("No se pudo encontrar ni crear la ficha de running de este cliente."); return; }
   const M = await import('../resistencia/motor.mjs');
   const ov = document.createElement('div');
   ov.className = 'modal';
