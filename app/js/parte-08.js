@@ -281,10 +281,14 @@ async function tabCarga(host, clienteId, nombre) {
         ATLCargaUI.panelFuerza(cont, { sesiones, atleta: nombre, nota: cargaNotaFuerza(info) });
       } else {
         const { sesiones, info } = await cargaSesionesCliente(clienteId);
-        if (!sesiones.some(s => s.estado === 'realizada')) { cont.innerHTML = `<div class="card"><h3>Control de carga</h3><p class="muted">${esc(nombre || 'Este cliente')} todavía no tiene sesiones hechas ni actividades de Strava.</p></div>`; return; }
-            const desdeB = ATLCarga.fecha.sumarDias(ATLCarga.fecha.lunes(ATLCarga.fecha.hoyISO()), -7 * 11);
-        const bien = typeof bienestarSemanal === 'function' ? await bienestarSemanal(clienteId, desdeB) : null;
-        ATLCargaUI.panelEntrenador(cont, { sesiones, atleta: nombre, nota: cargaNota(info), detalle: true, bienestar: bien });
+        // La planificación con IA se muestra siempre, también en clientes nuevos sin sesiones hechas
+        if (!sesiones.some(s => s.estado === 'realizada')) {
+          cont.innerHTML = `<div class="card"><h3>Control de carga</h3><p class="muted">${esc(nombre || 'Este cliente')} todavía no tiene sesiones hechas ni actividades de Strava.</p></div>`;
+        } else {
+          const desdeB = ATLCarga.fecha.sumarDias(ATLCarga.fecha.lunes(ATLCarga.fecha.hoyISO()), -7 * 11);
+          const bien = typeof bienestarSemanal === 'function' ? await bienestarSemanal(clienteId, desdeB) : null;
+          ATLCargaUI.panelEntrenador(cont, { sesiones, atleta: nombre, nota: cargaNota(info), detalle: true, bienestar: bien });
+        }
         if (typeof iaBarra === 'function') { cont.insertAdjacentHTML('afterbegin', iaBarra(clienteId)); iaActivar(clienteId); }
       }
     } catch (e) {

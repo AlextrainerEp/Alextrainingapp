@@ -2092,7 +2092,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         <div class="lanzador-grid">
           <button class="lanz" data-nuevaday><b>🗓 Una sesión</b><span>En el día que tienes seleccionado</span></button>
           <button class="lanz" data-plantillas><b>📋 Plan con plantilla</b><span>Iniciación, fuerza, asfalto o trail</span></button>
-          <button class="lanz" data-lzia><b>🤖 Propuesta con IA</b><span>Escribe tu idea o deja que la IA la diseñe con sus cifras</span></button>
+          <button class="lanz" data-lzia><b>🤖 Planificación con IA</b><span>Abre la planificación del entrenado (días de fuerza y carrera) en Carga</span></button>
           <button class="lanz" data-auto><b>⚙️ Propuesta automática</b><span>Plan generado según nivel, días y lesión</span></button>
           <button class="lanz" data-pegday><b>📥 Pegar sesión copiada</b><span>Desde el portapapeles</span></button>
         </div>${RES_ACTIVA?`<p class="muted"><button class="mini sec" data-irres>🏃 Ir a running / trail (pasos por zona, Strava, tests)</button></p>`:""}</div>`:""}
