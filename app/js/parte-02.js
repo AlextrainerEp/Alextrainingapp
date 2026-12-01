@@ -501,7 +501,7 @@ async function leerExcel(file){
     }
     const H=filas[hi].map(norm);
     const c=n=>H.findIndex(h=>h.startsWith(n));
-    const iF=c("fecha"),iB=c("bloque"),iE=c("ejercicio"),iS=c("series"),iR=c("reps"),iI=c("intensidad")>=0?c("intensidad"):c("carga"),iP=c("rpe"),iN=c("notas"),iSem=c("semana");
+    const iF=c("fecha"),iB=c("bloque"),iE=c("ejercicio"),iS=c("series"),iR=c("reps"),iI=c("intensidad")>=0?c("intensidad"):c("carga"),iP=c("rpe"),iN=c("notas"),iSem=c("semana"),iO=c("orden");
     const get=(r,i)=>i>=0?String(r[i]??"").trim():"";
     const porFecha=new Map(), microPorFecha=new Map();
     const rng=XLSX.utils.decode_range(ws["!ref"]);
@@ -516,7 +516,13 @@ async function leerExcel(file){
       const bl=porFecha.get(fecha);
       const bn=get(r,iB)||"General";
       if(!bl.has(bn)) bl.set(bn,[]);
-      bl.get(bn).push(normEj({ej,ser:get(r,iS),rep:get(r,iR),int:get(r,iI),rpe:get(r,iP),prog:get(r,iN),video}));
+      // Banda/tubo/goma que esté en las notas pasa a Intensidad si la casilla de carga está vacía o con guion
+      let intV=get(r,iI), nota=get(r,iN);
+      const mb=nota.match(/\b(?:banda|miniband|tubo|goma)\s+(?:verde|amarill[ao]|roj[ao]|negr[ao]|azul|naranja|turquesa|morad[ao]|lila|blanc[ao]|ros[ao]|gris|dorad[ao]|platead[ao])\b/i);
+      if(mb&&(!intV||/^[—–-]$/.test(intV))){intV=mb[0];nota=nota.replace(mb[0],"").replace(/^[\s;,·.]+|[\s;,·.]+$/g,"")}
+      // Orden tipo A1, B2… marca la superserie; en calentamiento («MOVILIDAD») no hay código
+      const ordenV=get(r,iO), cod=/^[A-Za-z]\d*$/.test(ordenV)&&!/calent/i.test(bn)?ordenV.toUpperCase():"";
+      bl.get(bn).push(normEj({cod,ej,ser:get(r,iS),rep:get(r,iR),int:intV,rpe:get(r,iP),prog:nota,video}));
     }
     for(const [fecha,bl] of porFecha){
       lote.push({fecha,titulo:fecha===hoja?hoja:`${hoja} · ${fecha}`,microciclo:microPorFecha.get(fecha)||null,bloques:[...bl].map(([nombre,ejercicios])=>({nombre,ejercicios}))});
@@ -638,7 +644,7 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false,verCarga=false){
     const esResis=x=>{const e=normEj(x);return /['’′]|\bmin\b|\bkm\b|\d\s*h\b/i.test(String(e.rep))||/\bZ\s?[1-8]\b|\bFC\b|min\/km|ritmo/i.test(String(e.int))};
     const tarjeta=({x})=>{const e=normEj(x);const dosis=[e.ser,e.rep].filter(v=>String(v).trim()!=="").map(v=>esc(String(v))).join(" × ");
       const chips=[e.int?`<span class="ec-chip">${esc(e.int)}</span>`:"",e.rir?`<span class="ec-chip">RIR objetivo ${esc(String(e.rir).replace(".",","))}</span>`:"",e.rpe?`<span class="ec-chip">RPE objetivo ${esc(String(e.rpe).replace(".",","))}</span>`:""].join("");
-      return `<div class="ecard"><div class="ec-t">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>${dosis?`<div class="ec-main">${dosis}</div>`:""}${chips?`<div class="ec-chips">${chips}</div>`:""}${e.nota?`<div class="ec-nota">📝 ${esc(e.nota)}</div>`:""}${verCarga&&e.prog?`<div class="ec-nota">📈 ${esc(e.prog)}</div>`:""}</div>`};
+      return `<div class="ecard"><div class="ec-t">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>${dosis?`<div class="ec-main">${dosis}</div>`:""}${chips?`<div class="ec-chips">${chips}</div>`:""}</div>`};
     const separar=!plan;
     const itemsRes=separar?g.items.filter(it=>esResis(it.x)):[];
     const itemsFza=separar?g.items.filter(it=>!esResis(it.x)):g.items;
@@ -659,10 +665,10 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false,verCarga=false){
         <div class="xf"><i>RPE</i><input class="pl" data-pk="${k}" data-pf="rpe" inputmode="decimal" value="${esc(e.rpe)}"></div>
       </div>
       <div class="xf xvid"><i>Vídeo</i><input class="pl pl-vid" type="url" inputmode="url" data-pk="${k}" data-pf="video" value="${esc(e.video)}" placeholder="Enlace del vídeo (vacío = sin vídeo)"></div>
-      ${e.nota?`<div class="gsub">📝 ${esc(e.nota)}</div>`:""}${hecho?`<div class="gsub">✅ Lo que hizo: ${hecho}</div>`:""}
+      ${hecho?`<div class="gsub">✅ Lo que hizo: ${hecho}</div>`:""}
     </div>`}
       const kgPlan=/^\s*(\d+(?:[.,]\d+)?)\s*kg\s*$/i.exec(String(e.int??""));   // kg planificados: van en la casilla Kg, no bajo el nombre
-      const det=[e.nota?`📝 ${esc(e.nota)}`:"",verCarga&&e.prog?`📈 ${esc(e.prog)}`:""].filter(Boolean).join(" · ");
+      const det="";   // las notas y la progresión no se muestran debajo del ejercicio (quedan en el editor)
       return `<div class="grow xr2${sep}">
       <div class="gname">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>
       <input data-k="${k}" data-f="ser" inputmode="numeric" placeholder="${esc(e.ser)}" value="${esc(r.ser)}" ${dis} aria-label="Series hechas">
