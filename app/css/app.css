@@ -283,9 +283,6 @@ main.cli{padding-top:calc(min(70vw,460px)*0.37 + 100px)}
 html.oscuro .cal-pop{background:#262b30;border-color:#4a5158}
 html.oscuro .cal-pop button{color:#e4e7ea}
 html.oscuro .cal-pop button:hover{background:#333a41}
-.resumen-ver{display:none;color:#333;margin:4px 0 6px;padding:6px 8px;background:rgba(255,255,255,.8);border-radius:8px;white-space:pre-line;font-size:13px;line-height:1.45}
-.ses-grupo.ver-on>.resumen-ver{display:block}
-html.oscuro .resumen-ver{color:#e4e7ea;background:#262b30}
 .res-sum{display:block;position:relative;padding-right:22px;cursor:pointer;list-style:none}
 .res-sum::-webkit-details-marker{display:none}
 .res-sum::after{content:"▸";position:absolute;right:0;top:0;opacity:.6}

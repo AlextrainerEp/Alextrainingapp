@@ -1707,7 +1707,7 @@ const resTarjeta=(p,admin,zonas,abierta=false,verOn=false)=>{
   const c=RES_COLOR[p.tipo]||RES_COLOR.otro, [tit,desc]=resPartes(p);
   const sel=(v,o)=>Object.entries(o).map(([k,t])=>`<option value="${k}"${String(v??"")===k?" selected":""}>${t}</option>`).join("");
   const pasos=Array.isArray(p.pasos)&&p.pasos.length?`<ol class="res-pasos">${p.pasos.map(ps=>`<li>${esc(textoPasoF(ps,zonas))}</li>`).join("")}</ol>`:"";
-  return `<div class="ses-grupo${verOn?" ver-on":""}"><div class="resumen-ver">${esc(resPartes(p)[1]||"Sin descripción")}</div><details class="card sesion-res" data-res="${p.id}" style="border-left:6px solid ${c};background:${c}14"${abierta?" open":""}><summary class="res-sum"><div class="res-tipo" style="color:${c}">🏃 ${esc(RES_NOMBRE[p.tipo]||"Resistencia")}${p.duracion_min?` · ${p.duracion_min} min`:""}${resHecha(p)?' <span class="res-ok">✓ Hecha</span>':""}</div>
+  return `<div class="ses-grupo${verOn?" ver-on":""}"><details class="card sesion-res" data-res="${p.id}" style="border-left:6px solid ${c};background:${c}14"${abierta?" open":""}><summary class="res-sum"><div class="res-tipo" style="color:${c}">🏃 ${esc(RES_NOMBRE[p.tipo]||"Resistencia")}${p.duracion_min?` · ${p.duracion_min} min`:""}${resHecha(p)?' <span class="res-ok">✓ Hecha</span>':""}</div>
     <h3>${esc(tit)}</h3></summary>
     ${desc?`<div class="res-desc">${textoClaro(desc)}</div>`:""}
     ${pasos}
@@ -2012,9 +2012,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     return `<div class="card lista-panel"><div class="row" style="justify-content:space-between"><h3>${quiere?"✅ Entrenos realizados":"⏳ Entrenos pendientes"} (${items.length})</h3><button class="sec" data-cerrarlista>✕</button></div>${filas||`<p class="muted">${quiere?"Todavía no hay entrenos realizados.":"No quedan entrenos pendientes."}</p>`}</div>`;
   };
 
-  const resumenFuerza=s=>{const ejs=(s.bloques||[]).flatMap(b=>(b.ejercicios||[]).map(x=>normEj(x))).filter(e=>e.ej);
-    return esc(ejs.map(e=>[e.ej,[e.ser,e.rep].filter(v=>String(v??"").trim()!=="").join(" × ")].filter(Boolean).join(" — ")).join("\n")||"Sin ejercicios")};
-  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo${verSet.has(String(s.id))?" ver-on":""}"><div class="resumen-ver">${resumenFuerza(s)}</div><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
+  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
       ${admin?(ed?`<div class="row e-modos ses-barra"><button class="gold" data-edtxt="${s.id}">✏️ Editar como texto</button><button class="sec" data-ed="${s.id}">▦ Editar en tabla</button><button class="sec" data-copses="${s.id}">📋 Copiar sesión</button><button class="sec" data-pegses="${s.id}">📥 Pegar sesión</button><span class="muted" data-bst="${s.id}"></span></div>`:`<div class="row e-modos ses-barra"><button class="gold" data-editar="${s.id}">✏️ Editar</button><button class="sec" data-copses="${s.id}">📋 Copiar</button><span class="muted" data-bst="${s.id}"></span></div>`):""}
       ${sesionHTML(s,true,true,ed)}
       <div class="row"><button data-save="${s.id}">${admin?"Guardar cambios":"Guardar registro"}</button>${admin?`${ed?`<button class="sec" data-cerrar="${s.id}">✔ Cerrar edición</button>`:""}<button class="danger" data-del="${s.id}">Borrar</button>`:""}<span class="muted" data-st="${s.id}"></span></div>
@@ -2067,7 +2065,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
   const verSet=new Set();
   // Acciones al pasar el cursor por una sesión del calendario (Ver / Abrir / Editar)
   const popCal=t=>{const pid=t._res?"r:"+t.id:String(t.id);
-    return `<span class="cal-pop"><button type="button" data-pv="ver" data-pid="${pid}">👁 Ver</button><button type="button" data-pv="abrir" data-pid="${pid}">↗ Abrir</button>${admin?`<button type="button" data-pv="editar" data-pid="${pid}">✏️ Editar</button>`:""}</span>`};
+    return `<span class="cal-pop"><button type="button" data-pv="abrir" data-pid="${pid}">↗ Abrir</button>${admin?`<button type="button" data-pv="editar" data-pid="${pid}">✏️ Editar</button>`:""}</span>`};
   const cw=(t,html)=>`<span class="cal-cw">${html}${popCal(t)}</span>`;
   const pintar=()=>{
     const y=mes.getFullYear(), mo=mes.getMonth();
