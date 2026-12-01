@@ -615,7 +615,8 @@ function abrirPicker(btn){
   document.body.appendChild(ov);
   hojaPick=ov;
 }
-function sesionHTML(s,editable,conLeyenda=editable,plan=false){
+// verCarga: las anotaciones de progresión de carga (📈) solo las ve el entrenador
+function sesionHTML(s,editable,conLeyenda=editable,plan=false,verCarga=false){
   const R=s.registro||{};
   const dis=editable?"":"disabled";
   const RIR_OPTS=[0,1,2,3,4,5];
@@ -637,7 +638,7 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
     const esResis=x=>{const e=normEj(x);return /['’′]|\bmin\b|\bkm\b|\d\s*h\b/i.test(String(e.rep))||/\bZ\s?[1-8]\b|\bFC\b|min\/km|ritmo/i.test(String(e.int))};
     const tarjeta=({x})=>{const e=normEj(x);const dosis=[e.ser,e.rep].filter(v=>String(v).trim()!=="").map(v=>esc(String(v))).join(" × ");
       const chips=[e.int?`<span class="ec-chip">${esc(e.int)}</span>`:"",e.rir?`<span class="ec-chip">RIR objetivo ${esc(String(e.rir).replace(".",","))}</span>`:"",e.rpe?`<span class="ec-chip">RPE objetivo ${esc(String(e.rpe).replace(".",","))}</span>`:""].join("");
-      return `<div class="ecard"><div class="ec-t">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>${dosis?`<div class="ec-main">${dosis}</div>`:""}${chips?`<div class="ec-chips">${chips}</div>`:""}${e.nota?`<div class="ec-nota">📝 ${esc(e.nota)}</div>`:""}${e.prog?`<div class="ec-nota">📈 ${esc(e.prog)}</div>`:""}</div>`};
+      return `<div class="ecard"><div class="ec-t">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>${dosis?`<div class="ec-main">${dosis}</div>`:""}${chips?`<div class="ec-chips">${chips}</div>`:""}${e.nota?`<div class="ec-nota">📝 ${esc(e.nota)}</div>`:""}${verCarga&&e.prog?`<div class="ec-nota">📈 ${esc(e.prog)}</div>`:""}</div>`};
     const separar=!plan;
     const itemsRes=separar?g.items.filter(it=>esResis(it.x)):[];
     const itemsFza=separar?g.items.filter(it=>!esResis(it.x)):g.items;
@@ -661,7 +662,7 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
       ${e.nota?`<div class="gsub">📝 ${esc(e.nota)}</div>`:""}${hecho?`<div class="gsub">✅ Lo que hizo: ${hecho}</div>`:""}
     </div>`}
       const kgPlan=/^\s*(\d+(?:[.,]\d+)?)\s*kg\s*$/i.exec(String(e.int??""));   // kg planificados: van en la casilla Kg, no bajo el nombre
-      const det=[e.nota?`📝 ${esc(e.nota)}`:"",e.prog?`📈 ${esc(e.prog)}`:""].filter(Boolean).join(" · ");
+      const det=[e.nota?`📝 ${esc(e.nota)}`:"",verCarga&&e.prog?`📈 ${esc(e.prog)}`:""].filter(Boolean).join(" · ");
       return `<div class="grow xr2${sep}">
       <div class="gname">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>
       <input data-k="${k}" data-f="ser" inputmode="numeric" placeholder="${esc(e.ser)}" value="${esc(r.ser)}" ${dis} aria-label="Series hechas">
@@ -1009,11 +1010,11 @@ function tabHistorial(ses,cliente=false,res=[]){
             if(esRes){const h=resHecha(s);return `<details class="card sesion res${h?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${esc(resPartes(s)[0])}</h3><small class="muted">${h?"Hecha ✓":"Pendiente"}</small></summary>
           <div style="margin-top:10px">${s.descripcion?textoClaro(s.descripcion):'<p class="muted">Sin detalles</p>'}</div></details>`}
             const h=hecho(s);return `<details class="card sesion${h?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3><small class="muted">${h?"Hecha ✓":"Pendiente"}</small></summary>
-          <div style="margin-top:10px">${sesionHTML(s,false)}</div></details>`}).join("")
+          <div style="margin-top:10px">${sesionHTML(s,false,false,false,!cliente)}</div></details>`}).join("")
           : '<p class="muted">Todavía no tienes entrenamientos. Aparecerán aquí en cuanto tu entrenador los programe.</p>')
       : (hechos.length
           ? hechos.map(s=>`<details class="card"><summary><b>${tituloSesion(s)}</b></summary>
-          <div style="margin-top:10px">${sesionHTML(s,false)}</div></details>`).join("")
+          <div style="margin-top:10px">${sesionHTML(s,false,false,false,!cliente)}</div></details>`).join("")
           : '<p class="muted">Todavía no hay entrenamientos realizados. Aparecerán aquí cuando se guarde el registro.</p>')}`;
 }
 async function tabHistorialCliente(host="#tab"){
@@ -2022,7 +2023,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
 
   const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
       ${admin?(ed?`<div class="row e-modos ses-barra"><button class="gold" data-edtxt="${s.id}">✏️ Editar como texto</button><button class="sec" data-ed="${s.id}">▦ Editar en tabla</button><button class="sec" data-copses="${s.id}">📋 Copiar sesión</button><button class="sec" data-pegses="${s.id}">📥 Pegar sesión</button><span class="muted" data-bst="${s.id}"></span></div>`:`<div class="row e-modos ses-barra"><button class="gold" data-editar="${s.id}">✏️ Editar</button><button class="sec" data-copses="${s.id}">📋 Copiar</button><span class="muted" data-bst="${s.id}"></span></div>`):""}
-      ${sesionHTML(s,true,true,ed)}
+      ${sesionHTML(s,true,true,ed,admin)}
       <div class="row"><button data-save="${s.id}">${admin?"Guardar cambios":"Guardar registro"}</button>${admin?`${ed?`<button class="sec" data-cerrar="${s.id}">✔ Cerrar edición</button>`:""}<button class="danger" data-del="${s.id}">Borrar</button>`:""}<span class="muted" data-st="${s.id}"></span></div>
       <div class="row mover"><label>${admin?"Mover o copiar a otro día":"Mover a otro día"} <input type="date" data-mover-in="${s.id}"></label><button class="sec" data-mover="${s.id}">${admin?"Mover / copiar":"Mover"}</button></div></details></div>`};
   const moverA=async(id,val)=>{
