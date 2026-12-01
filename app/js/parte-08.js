@@ -264,13 +264,34 @@ function cargaNotaFuerza(i) {
   return p.length ? 'Datos: ' + p.join(' · ') + '.' : '';
 }
 
+// Strava del atleta, solo lectura para el entrenador (la sincronización se hace en la app de running)
+async function pintarStravaCliente(box, clienteId) {
+  try {
+    const [at] = await db('GET', 'atletas', `?user_id=eq.${clienteId}&select=id,strava_conectado`);
+    if (!at) { box.innerHTML = '<div class="card"><h3>Strava</h3><p class="muted">Este cliente todavía no tiene ficha de running.</p></div>'; return; }
+    const acts = await db('GET', 'actividades', `?atleta_id=eq.${at.id}&select=fecha,nombre,tipo,distancia_m,duracion_s,desnivel_m,strava_id&order=inicio.desc&limit=10`);
+    const filas = acts.map(a => {
+      const km = a.distancia_m ? (a.distancia_m / 1000).toFixed(2) + ' km' : '';
+      const min = a.duracion_s ? Math.round(a.duracion_s / 60) + ' min' : '';
+      const des = a.desnivel_m ? '+' + Math.round(a.desnivel_m) + ' m' : '';
+      const det = [a.tipo, km, min, des].filter(Boolean).join(' · ');
+      const enlace = a.strava_id ? ` · <a href="https://www.strava.com/activities/${esc(String(a.strava_id))}" target="_blank" rel="noopener">Ver en Strava</a>` : '';
+      return `<div class="zona"><b>${esc(String(a.fecha || ''))} · ${esc(a.nombre || a.tipo || 'Actividad')}</b><div class="muted">${esc(det)}${enlace}</div></div>`;
+    }).join('');
+    box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">Estado: ${at.strava_conectado ? 'conectado' : 'no conectado'}</p>${filas || '<p class="muted">Sin actividades de Strava todavía.</p>'}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">No se pudo cargar: ${esc(e.message)}</p></div>`;
+  }
+}
 async function tabCarga(host, clienteId, nombre) {
   $(host).innerHTML = `<div class="atl-carga"><div class="card cab-carga" style="padding:10px 14px"><div class="filtros">
       <label>Ver</label><div class="seg" id="carga-vista">
         <button aria-pressed="true" data-v="global">Global (resistencia + fuerza)</button>
         <button aria-pressed="false" data-v="fuerza">Fuerza</button></div></div></div></div>
+    <div id="carga-strava"></div>
     <div id="carga-cont"><div class="card"><p class="muted">Calculando la carga…</p></div></div>`;
   const cont = $('#carga-cont');
+  pintarStravaCliente($('#carga-strava'), clienteId);
   const ver = async v => {
     document.querySelectorAll('#carga-vista button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
     cont.innerHTML = '<div class="card"><p class="muted">Calculando la carga…</p></div>';
