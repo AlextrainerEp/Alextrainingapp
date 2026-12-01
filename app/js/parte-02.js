@@ -477,7 +477,7 @@ function leerPlantilla(ws){
       const principal=todos.filter(b=>b.nombre.startsWith("Parte principal"));
       const bloquesP=principal.length?[{nombre:"Parte principal",ejercicios:principal.flatMap(b=>b.ejercicios)}]:[];
       const orden=[...todos.filter(b=>!b.nombre.startsWith("Parte principal")),...bloquesP];
-      sesiones.push({fecha,titulo:dia+(micro?" · Microciclo "+micro:""),bloques:orden});
+      sesiones.push({fecha,titulo:dia,microciclo:micro||null,bloques:orden});
     });
   });
   return sesiones;
@@ -867,13 +867,14 @@ async function copiarTexto(t){
 
 function abrirEditor(s,alGuardar,opc={}){
   let modoTexto=true;                                   // la edición de sesiones es solo por texto
-  let st={titulo:s.titulo||"",fecha:s.fecha||"",bloques:(s.bloques||[]).map(b=>({nombre:b.nombre||"",seguimiento:esSeguimiento(b),ejercicios:(b.ejercicios||[]).map(normEj)}))};
+  let st={titulo:s.titulo||"",fecha:s.fecha||"",microciclo:limpiaMicro(s.microciclo),bloques:(s.bloques||[]).map(b=>({nombre:b.nombre||"",seguimiento:esSeguimiento(b),ejercicios:(b.ejercicios||[]).map(normEj)}))};
   const ov=document.createElement("div");
   ov.className="modal";
   ov.innerHTML=`<div class="modal-card"><h3>Editar sesión</h3><div id="ed"></div></div>`;
   document.body.appendChild(ov);
   const leer=()=>({
     titulo:ov.querySelector("#e-tit").value.trim(),
+    microciclo:ov.querySelector("#e-mic").value.trim(),
     fecha:ov.querySelector("#e-fe").value.trim(),
     bloques:modoTexto?textoABloques(ov.querySelector("#e-txt").value):[...ov.querySelectorAll(".e-bl")].map(bd=>({
       nombre:bd.querySelector(".e-bn").value.trim(),
@@ -884,6 +885,7 @@ function abrirEditor(s,alGuardar,opc={}){
   const pintar=()=>{
     ov.querySelector("#ed").innerHTML=`
       <label>Título <input id="e-tit" value="${esc(st.titulo)}"></label>
+      <label>Microciclo (opcional) <input id="e-mic" value="${esc(st.microciclo)}" placeholder="ej. 2" style="max-width:160px"></label>
       <label>Fecha <span class="row" style="gap:8px"><input id="e-fe" value="${esc(st.fecha)}" placeholder="dd/mm/aaaa" style="flex:1"><input type="date" id="e-fe-d" value="${parseFecha(st.fecha)?isoLocal(parseFecha(st.fecha)):""}" style="flex:1" title="Elegir en el calendario"></span></label>
       <div class="row e-modos">
         <button class="sec" data-act="copiar">📋 Copiar sesión</button>
@@ -1305,7 +1307,7 @@ async function fichaCliente(id){
           if(!confirm(`Ya hay ${previas.length} sesión(es) con esas fechas${conReg?` (${conReg} con registros del cliente)`:""}. Se sustituirán por las nuevas. ¿Continuar?`)) return;
           await db("DELETE","sesiones",`?id=in.(${previas.map(p=>p.id).join(",")})`,null,"return=minimal");
         }
-        await db("POST","sesiones","",lote.map(s=>({cliente_id:id,fecha:s.fecha,titulo:s.titulo,bloques:s.bloques,registro:{}})),"return=minimal");
+        await db("POST","sesiones","",lote.map(s=>({cliente_id:id,fecha:s.fecha,titulo:s.titulo,microciclo:s.microciclo||null,bloques:s.bloques,registro:{}})),"return=minimal");
         fichaCliente(id);
       }catch(err){msg("#m",err.message,false)}
     };
@@ -1921,7 +1923,7 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
           return `<div data-dia="${k}" class="cal-d${k===isoLocal(hoy)?" hoy":""}${lista.length?" tiene":""}"><span class="cal-num">${d.getDate()}</span>${chips}${lista.length>2?`<span class="cal-mas">+${lista.length-2}</span>`:""}</div>`;
         }).join("")}
       </div>
-      <div class="cal-lista">${delMes.length?delMes.map(({s,d})=>fila(s,`<b>${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}</b> ${nombreEntreno(s)}`)).join(""):'<p class="muted">No hay sesiones este mes.</p>'}</div>
+      <div class="cal-lista">${delMes.length?listaConMicro(delMes,(s,d)=>fila(s,`<b>${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}</b> ${nombreEntreno(s)}`)):'<p class="muted">No hay sesiones este mes.</p>'}</div>
       ${sinFecha.length?`<details class="cal-sin"><summary>Sin fecha (${sinFecha.length})</summary>${sinFecha.map(s=>fila(s,esc(s.titulo||"Sesión"))).join("")}</details>`:""}
       <div id="calDet"></div>`;
     $("#calPrev").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()-1,1);pintar()};
@@ -1940,6 +1942,13 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
 let CAL_OCULTO=false;
 const pantallaPequena=()=>window.innerWidth<760||window.innerHeight<720;
 let RES_ACTIVA=false;
+// Microciclo de una sesión (columna sesiones.microciclo). Acepta "2" o "Microciclo 2" y devuelve "2"
+function limpiaMicro(t){return String(t||"").replace(/^\s*microciclo\s*/i,"").trim()}
+// Lista del mes con una cabecera «Microciclo X» cada vez que cambia el microciclo
+function listaConMicro(items,pintarFila){
+  let previo="";
+  return items.map(({s,d})=>{const m=limpiaMicro(s.microciclo);const cab=m&&m!==previo?`<div class="micro-cab">Microciclo ${esc(m)}</div>`:"";previo=m;return cab+pintarFila(s,d)}).join("");
+}
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
@@ -2033,7 +2042,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         }
       }else{
         if(accion==="mover") await db("PATCH","sesiones",`?id=eq.${rid}`,{fecha:txt},"return=minimal");
-        else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txt,titulo:item.titulo,bloques:item.bloques,registro:{}},"return=minimal");
+        else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txt,titulo:item.titulo,microciclo:item.microciclo||null,bloques:item.bloques,registro:{}},"return=minimal");
       }
       await tabEntrenosCal(host,clienteId,admin,val,(accion==="mover"?"Sesión movida al ":"Sesión copiada al ")+txt);
     }catch(e){aviso="No se pudo "+accion+": "+e.message; pintar()}
@@ -2218,7 +2227,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
               }else{
                 const [y3,m3,d3]=nueva.split("-"), txtF=`${d3}/${m3}/${y3}`;
                 if(mover) await db("PATCH","sesiones",`?id=eq.${x.id}`,{fecha:txtF},"return=minimal");
-                else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txtF,titulo:x.titulo,bloques:x.bloques,registro:{}},"return=minimal");
+                else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txtF,titulo:x.titulo,microciclo:x.microciclo||null,bloques:x.bloques,registro:{}},"return=minimal");
               }
             }
             await tabEntrenosCal(host,clienteId,admin,ld,`Semana ${mover?"movida":"copiada"}: ${lista.length} sesión(es) al ${txtDia(ld)}`);
@@ -2396,7 +2405,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         const [yy,mm,dd]=diaSel.split("-");
         const nueva={titulo:"",fecha:`${dd}/${mm}/${yy}`,bloques:[]};
         abrirEditor(nueva,async st=>{
-          await db("POST","sesiones","",{cliente_id:clienteId,fecha:st.fecha,titulo:st.titulo,bloques:st.bloques,registro:{}},"return=minimal");
+          await db("POST","sesiones","",{cliente_id:clienteId,fecha:st.fecha,titulo:st.titulo,microciclo:st.microciclo||null,bloques:st.bloques,registro:{}},"return=minimal");
           const di=parseFecha(st.fecha);
           await tabEntrenosCal(host,clienteId,admin,di?isoLocal(di):diaSel,"Entreno creado en el calendario");
         },opc);
@@ -2408,7 +2417,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       const editarSes=(id,opc)=>{
         const s=todas.find(x=>x.id===id);
         abrirEditor(s,async st=>{
-          await db("PATCH","sesiones",`?id=eq.${s.id}`,{titulo:st.titulo,fecha:st.fecha,bloques:st.bloques},"return=minimal");
+          await db("PATCH","sesiones",`?id=eq.${s.id}`,{titulo:st.titulo,fecha:st.fecha,microciclo:st.microciclo||null,bloques:st.bloques},"return=minimal");
           fichaCliente(clienteId);
         },opc);
       };
