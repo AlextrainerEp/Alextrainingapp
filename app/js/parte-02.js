@@ -501,9 +501,9 @@ async function leerExcel(file){
     }
     const H=filas[hi].map(norm);
     const c=n=>H.findIndex(h=>h.startsWith(n));
-    const iF=c("fecha"),iB=c("bloque"),iE=c("ejercicio"),iS=c("series"),iR=c("reps"),iI=c("intensidad"),iP=c("rpe"),iN=c("notas");
+    const iF=c("fecha"),iB=c("bloque"),iE=c("ejercicio"),iS=c("series"),iR=c("reps"),iI=c("intensidad")>=0?c("intensidad"):c("carga"),iP=c("rpe"),iN=c("notas"),iSem=c("semana");
     const get=(r,i)=>i>=0?String(r[i]??"").trim():"";
-    const porFecha=new Map();
+    const porFecha=new Map(), microPorFecha=new Map();
     const rng=XLSX.utils.decode_range(ws["!ref"]);
     for(let k=hi+1;k<filas.length;k++){
       const r=filas[k];
@@ -512,13 +512,14 @@ async function leerExcel(file){
       const video=iE>=0?linkCelda(ws,XLSX.utils.encode_cell({r:rng.s.r+k,c:rng.s.c+iE})):"";
       const fecha=get(r,iF)||hoja;
       if(!porFecha.has(fecha)) porFecha.set(fecha,new Map());
+      if(!microPorFecha.has(fecha)) microPorFecha.set(fecha,get(r,iSem));
       const bl=porFecha.get(fecha);
       const bn=get(r,iB)||"General";
       if(!bl.has(bn)) bl.set(bn,[]);
       bl.get(bn).push(normEj({ej,ser:get(r,iS),rep:get(r,iR),int:get(r,iI),rpe:get(r,iP),prog:get(r,iN),video}));
     }
     for(const [fecha,bl] of porFecha){
-      lote.push({fecha,titulo:fecha===hoja?hoja:`${hoja} · ${fecha}`,bloques:[...bl].map(([nombre,ejercicios])=>({nombre,ejercicios}))});
+      lote.push({fecha,titulo:fecha===hoja?hoja:`${hoja} · ${fecha}`,microciclo:microPorFecha.get(fecha)||null,bloques:[...bl].map(([nombre,ejercicios])=>({nombre,ejercicios}))});
     }
   }
   // Si un ejercicio aparece en varias sesiones y solo en una tiene enlace, se comparte el enlace por nombre
