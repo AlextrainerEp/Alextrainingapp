@@ -2330,7 +2330,8 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       if([cambios.km_reales,cambios.duracion_real_min].some(Number.isNaN)){st.textContent="Km y minutos tienen que ser números";return}
       try{
         const pr=resis.find(x=>x.id===id)||{};
-        await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=minimal");
+        const filas=await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=representation");
+        if(!filas||!filas.length) throw new Error("No se ha guardado: el servidor no ha aceptado el cambio (permisos o sesión no encontrada). Avisa a tu entrenador.");
         Object.assign(pr,cambios);
         if(!admin&&cambios.estado==="hecha") mostrarMotivacion(motivarCompletado({tipo:"resis",rpe:cambios.rpe,km:cambios.km_reales,ses:resPartes(pr)[0]}));
         aviso=admin?"Sesión guardada":(cambios.estado==="hecha"?"¡Bien hecho! Sesión registrada ✓":"Guardado ✓"); pintar();
