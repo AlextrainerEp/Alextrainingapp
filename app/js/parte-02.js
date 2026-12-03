@@ -67,12 +67,21 @@ async function guardarAnamnesis(userId,data,crear){
   await db("POST","perfil_atleta","?on_conflict=atleta_id",{atleta_id:id,anamnesis:data},"resolution=merge-duplicates,return=minimal");
   return id;
 }
+async function vincularFichaPorCorreo(u){
+  if(!u||!u.email) return;
+  const propia=await db("GET","atletas",`?user_id=eq.${u.id}&select=id`);
+  if(propia&&propia.length) return;
+  const libres=await db("GET","atletas",`?user_id=is.null&email=ilike.${encodeURIComponent(u.email)}&select=id`);
+  if(libres&&libres[0]) await db("PATCH","atletas",`?id=eq.${libres[0].id}`,{user_id:u.id},"return=minimal");
+}
 async function cargarPerfil(){
   const u=await auth("user",null,"GET",S.access);
   S.user=u;
   const r=await db("GET","perfiles",`?id=eq.${u.id}&select=*`);
   if(!r||!r.length) throw new Error("Tu cuenta no tiene perfil. Contacta con el entrenador.");
   S.perfil=r[0];
+  // Cliente nuevo: si su ficha de atleta aún no tiene cuenta, la vincula con su correo (sin crear fichas nuevas)
+  if(S.perfil.rol!=="admin") await vincularFichaPorCorreo(u).catch(()=>{});
   // Perfil entrenador: modo oscuro fijado (no depende de la preferencia ni del navegador)
   if(S.perfil.rol==="admin") aplicarTema(true,false);
   else if(S.perfil.tema) aplicarTema(S.perfil.tema==="oscuro");
