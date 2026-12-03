@@ -2322,23 +2322,19 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     // Mover con la fecha elegida (ambas pestañas)
     // Sesiones de resistencia: guardar registro (cliente) o comentario/edición (entrenador)
     cont.querySelectorAll("[data-resguardar]").forEach(b=>b.onclick=async()=>{
-      const id=b.dataset.resguardar;
-      const card=cont.querySelector(`[data-res="${id}"]`), st=cont.querySelector(`[data-resst="${id}"]`);
-      const mostrar=t=>{ if(st) st.textContent=t; else alert(t) };
+      const id=b.dataset.resguardar, card=cont.querySelector(`[data-res="${id}"]`), st=cont.querySelector(`[data-resst="${id}"]`);
+      const v=f=>{const el=card.querySelector(`[data-rf="${f}"]`);return el?el.value.trim():undefined};
+      const num=t=>{if(t===""||t===undefined)return null;const n=Number(String(t).replace(",","."));return Number.isFinite(n)?n:NaN};
+      const cambios={estado:v("estado"),rpe:num(v("rpe")),km_reales:num(v("km_reales")),duracion_real_min:(()=>{const q=minutosDesdeTexto(v("duracion_real_min"));return q===null?null:q})(),notas_atleta:v("notas_atleta")||null};
+      if(admin) cambios.comentario_entrenador=v("comentario_entrenador")||null;
+      if([cambios.km_reales,cambios.duracion_real_min].some(Number.isNaN)){st.textContent="Km y minutos tienen que ser números";return}
       try{
-        if(!card) throw new Error("No encuentro la tarjeta de la sesión. Recarga la página.");
-        const v=f=>{const el=card.querySelector(`[data-rf="${f}"]`);return el?el.value.trim():undefined};
-        const num=t=>{if(t===""||t===undefined)return null;const n=Number(String(t).replace(",","."));return Number.isFinite(n)?n:NaN};
-        const cambios={estado:v("estado"),rpe:num(v("rpe")),km_reales:num(v("km_reales")),duracion_real_min:minutosDesdeTexto(v("duracion_real_min")),notas_atleta:v("notas_atleta")||null};
-        if(admin) cambios.comentario_entrenador=v("comentario_entrenador")||null;
-        if([cambios.km_reales,cambios.duracion_real_min].some(Number.isNaN)) throw new Error("Km y minutos tienen que ser números");
-        const pr=resis.find(x=>String(x.id)===String(id))||{};
-        const filas=await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=representation");
-        if(!filas||!filas.length) throw new Error("No se ha guardado: el servidor no ha aceptado el cambio (permisos o sesión no encontrada). Avisa a tu entrenador.");
+        const pr=resis.find(x=>x.id===id)||{};
+        await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=minimal");
         Object.assign(pr,cambios);
         if(!admin&&cambios.estado==="hecha") mostrarMotivacion(motivarCompletado({tipo:"resis",rpe:cambios.rpe,km:cambios.km_reales,ses:resPartes(pr)[0]}));
         aviso=admin?"Sesión guardada":(cambios.estado==="hecha"?"¡Bien hecho! Sesión registrada ✓":"Guardado ✓"); pintar();
-      }catch(e){ mostrar("Error: "+(e&&e.message?e.message:e)); }
+      }catch(e){st.textContent="Error: "+e.message}
     });
     if(admin){
       cont.querySelectorAll("[data-reseditar]").forEach(b=>b.onclick=()=>{
