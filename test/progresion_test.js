@@ -1,0 +1,81 @@
+// Pruebas del motor de progresión de fuerza. Ejecutar con: node test/progresion_test.js
+const assert = require('assert');
+const P = require('../app/js/progresion.js');
+
+let ok = 0;
+const t = (nombre, fn) => { fn(); ok++; console.log('OK   ' + nombre); };
+
+const rango = { min: 8, max: 12 };
+const d = (o) => P.decidir(Object.assign({ reps: 10, rango, kg: 20, paso: 2.5 }, o));
+
+t('RPE 4 con tope alcanzado sube carga y vuelve al mínimo', () => {
+  const r = d({ rpe: 4, reps: 12 });
+  assert.equal(r.accion, 'subir_carga'); assert.equal(r.kgNuevos, 22.5); assert.equal(r.repsNuevas, 8);
+});
+t('RPE 4 sin tope: +2 repeticiones antes de subir carga', () => {
+  const r = d({ rpe: 4, reps: 10 });
+  assert.equal(r.accion, 'subir_reps'); assert.equal(r.repsNuevas, 12); assert.equal(r.kgNuevos, 20);
+});
+t('RPE 5 y 6,9: +2 repeticiones, misma carga', () => {
+  for (const rpe of [5, 6.9]) { const r = d({ rpe, reps: 9 }); assert.equal(r.repsNuevas, 11); assert.equal(r.kgNuevos, 20); }
+});
+t('RPE 7 y 7,5: +1 repetición, misma carga', () => {
+  for (const rpe of [7, 7.5]) { const r = d({ rpe, reps: 9 }); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20); }
+});
+t('RPE > 7,5 a 8: mantener todo', () => {
+  for (const rpe of [7.6, 8]) { const r = d({ rpe }); assert.equal(r.accion, 'mantener'); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20); }
+});
+t('RPE > 8: baja 2 repeticiones y no cambia la carga', () => {
+  const r = d({ rpe: 9, reps: 10 });
+  assert.equal(r.accion, 'bajar_reps'); assert.equal(r.repsNuevas, 8); assert.equal(r.kgNuevos, 20);
+});
+t('RPE > 8 no baja por debajo del mínimo', () => {
+  assert.equal(d({ rpe: 10, reps: 8 }).repsNuevas, 8);
+});
+t('Subir repeticiones que superan el tope sube carga y vuelve al mínimo', () => {
+  const r = d({ rpe: 6, reps: 11 });
+  assert.equal(r.accion, 'subir_carga'); assert.equal(r.repsNuevas, 8); assert.equal(r.kgNuevos, 22.5);
+});
+t('Tope sin carga registrada se queda en el máximo', () => {
+  const r = d({ rpe: 6, reps: 11, kg: null });
+  assert.equal(r.repsNuevas, 12); assert.equal(r.kgNuevos, null);
+});
+t('Sin RPE ni RIR no cambia nada', () => {
+  assert.equal(d({ rpe: null }).accion, 'sin_datos');
+});
+t('Bloqueo por dolor o mareo anula la progresión', () => {
+  const r = d({ rpe: 4, reps: 12, bloqueo: 'dolor de hombro' });
+  assert.equal(r.accion, 'bloqueado'); assert.equal(r.kgNuevos, 20); assert.equal(r.repsNuevas, 12);
+});
+t('Semana de descarga no cambia el plan', () => {
+  assert.equal(d({ rpe: 4, reps: 12, descarga: true }).accion, 'descarga');
+});
+
+t('esfuerzoRPE: RPE directo o 10 − RIR', () => {
+  assert.equal(P.esfuerzoRPE({ rpe: '7,5' }), 7.5);
+  assert.equal(P.esfuerzoRPE({ rir: 2 }), 8);
+  assert.equal(P.esfuerzoRPE({}), null);
+});
+t('rangoReps lee progresiones y rechaza tiempos', () => {
+  assert.deepEqual(P.rangoReps('8-10-12'), { min: 8, max: 12 });
+  assert.deepEqual(P.rangoReps('10'), { min: 10, max: 10 });
+  assert.deepEqual(P.rangoReps('8 por lado'), { min: 8, max: 8 });
+  assert.equal(P.rangoReps('20-30 s'), null);
+});
+t('kgDeInt y ajustarInt conservan el resto del texto', () => {
+  assert.equal(P.kgDeInt('20 kg · Goma'), 20);
+  assert.equal(P.ajustarInt('20 kg · Goma', 22.5), '22.5 kg · Goma');
+  assert.equal(P.ajustarInt('Mismo peso', 10), '10 kg · Mismo peso');
+});
+t('ultimaVez toma la sesión más reciente con registro', () => {
+  const norm = e => ({ ej: e.ej });
+  const sesiones = [
+    { fecha: '2026-11-30', bloques: [{ ejercicios: [{ ej: 'Sentadilla' }] }], registro: { '0-0': { reps: '8', kg: '20', rpe: '8' } } },
+    { fecha: '2026-11-25', bloques: [{ ejercicios: [{ ej: 'Sentadilla' }] }], registro: { '0-0': { reps: '6', kg: '18', rpe: '9' } } },
+    { fecha: '2026-12-02', bloques: [{ ejercicios: [{ ej: 'Sentadilla' }] }], registro: {} }
+  ];
+  const u = P.ultimaVez(sesiones, 'Sentadilla', norm);
+  assert.equal(u.fecha, '2026-11-30'); assert.equal(u.reps, 8); assert.equal(u.kg, 20); assert.equal(u.rpe, 8);
+});
+
+console.log(`\n${ok} pruebas correctas`);

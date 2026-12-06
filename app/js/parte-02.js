@@ -1259,7 +1259,7 @@ async function fichaCliente(id){
   const [c]=await db("GET","perfiles",`?id=eq.${id}&select=*`);
   const ses=await db("GET","sesiones",`?cliente_id=eq.${id}&order=created_at.desc&select=*`);
   shell(`<div id="tab"></div>`,c);
-  navSet(`<button id="volver">← Clientes</button><button id="ta" class="on">Entrenamientos</button><button id="tp">🗓 Planificar</button><button id="tf">📈 Carga</button><button id="tb">Anamnesis</button><button id="tc">Historial</button><button id="td">💬 WhatsApp</button>`);
+  navSet(`<button id="volver">← Clientes</button><button id="ta" class="on">Entrenamientos</button><button id="tp">🗓 Planificar</button><button id="tg">⬆️ Progresión</button><button id="tf">📈 Carga</button><button id="tb">Anamnesis</button><button id="tc">Historial</button><button id="td">💬 WhatsApp</button>`);
   $("#volver").onclick=listaClientes;
 
   const verEntrenos=()=>{
@@ -1330,7 +1330,8 @@ async function fichaCliente(id){
   window.__verRes=verRes;
   const verCarga=()=>tabCarga("#tab",id,c.nombre);
   const verPlanificar=()=>tabPlanificar("#tab",id,c.nombre);
-  pestanas(["ta","tp","tf","tb","tc","td"],[verEntrenos,verPlanificar,verCarga,verAnam,verHist,verMsgs]);
+  const verProgresion=()=>tabProgresion("#tab",id,c.nombre);
+  pestanas(["ta","tp","tg","tf","tb","tc","td"],[verEntrenos,verPlanificar,verProgresion,verCarga,verAnam,verHist,verMsgs]);
   verEntrenos();
   refrescarBadges();
 }
