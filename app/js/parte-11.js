@@ -258,12 +258,22 @@ async function propAutoPanel(c, alTerminar){
         const dias = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
         [...new Set(sesiones.map(s => s.semana))].forEach(w => {
           const h = document.createElement('h4'); h.textContent = 'Semana ' + w; det.appendChild(h);
-          sesiones.filter(s => s.semana === w).forEach(s => {
-            const x = document.createElement('div'); x.className = 'zona';
-            x.textContent = `${dias[s.dia_semana] || ''} · ${s.nombre} · ${s.duracion_min} min · RPE ${s.rpe_objetivo}${s.doble_umbral ? ' · doble umbral' : ''}`;
+          sesiones.forEach((s, idx) => {
+            if (s.semana !== w) return;
+            const x = document.createElement('label'); x.className = 'zona';
+            x.innerHTML = `<input type="checkbox" class="pa-sel" value="${idx}" checked> ${esc(`${dias[s.dia_semana] || ''} · ${s.nombre} · ${s.duracion_min} min · RPE ${s.rpe_objetivo}${s.doble_umbral ? ' · doble umbral' : ''}`)}`;
             det.appendChild(x);
           });
         });
+        if (p.estado === 'borrador') {
+          const sub = document.createElement('button'); sub.className = 'mini'; sub.type = 'button'; sub.textContent = 'Subir seleccionadas';
+          sub.onclick = () => {
+            const idxs = [...det.querySelectorAll('.pa-sel:checked')].map(i => Number(i.value));
+            if (!idxs.length) return alert('Marca al menos una sesión.');
+            paAutorizar(p, atletaId, M, pintarLista, msg, idxs);
+          };
+          det.appendChild(sub);
+        }
         d.appendChild(det);
       };
       d.appendChild(ver);
@@ -311,10 +321,14 @@ async function propAutoPanel(c, alTerminar){
   pintarLista();
 }
 
-async function paAutorizar(p, atletaId, M, recargar, msg){
-  if (!confirm('¿Autorizar este plan? Sus sesiones pasarán al calendario del atleta.')) return;
+async function paAutorizar(p, atletaId, M, recargar, msg, indices = null){
   let aut;
   try { aut = M.autorizar(p.contenido, S.user.id); } catch (e) { return alert(e.message); }
+  const todas = aut.sesiones;
+  const subir = indices ? todas.filter((_, i) => indices.includes(i)) : todas;
+  const resto = indices ? todas.filter((_, i) => !indices.includes(i)) : [];
+  if (!confirm(`¿Subir ${subir.length} sesión(es) al calendario del atleta?${resto.length ? ` Quedarán ${resto.length} en borrador.` : ''}`)) return;
+  aut = Object.assign({}, aut, { sesiones: subir });
   const inicio = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - (d.getDay() || 7)) % 7 || 7)); return d; })();
   try {
     const [bloque] = await db('POST', 'bloques', '', {
@@ -331,11 +345,15 @@ async function paAutorizar(p, atletaId, M, recargar, msg){
       duracion_min: s.duracion_min
     }));
     await db('POST', 'sesiones_planificadas', '', filas, 'return=minimal');
+    // Lo no subido se queda en el borrador para autorizarlo más tarde
+    const quedan = resto.length > 0;
     await db('PATCH', 'planes_atleta', `?id=eq.${p.id}`, {
-      estado: 'autorizado', contenido: aut,
-      autorizado_por: aut.autorizado_por, autorizado_at: new Date().toISOString()
+      estado: quedan ? 'borrador' : 'autorizado',
+      contenido: quedan ? Object.assign({}, p.contenido, { sesiones: resto }) : aut,
+      autorizado_por: quedan ? null : aut.autorizado_por,
+      autorizado_at: quedan ? null : new Date().toISOString()
     }, 'return=minimal');
-    alert(`Plan autorizado: ${filas.length} sesiones desde el ${paIso(inicio)}.`);
+    alert(`${filas.length} sesiones subidas desde el ${paIso(inicio)}.${quedan ? ` Quedan ${resto.length} en borrador.` : ''}`);
     recargar();
   } catch (e) { alert(e.message || String(e)); }
 }

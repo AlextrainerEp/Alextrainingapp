@@ -264,13 +264,55 @@ function cargaNotaFuerza(i) {
   return p.length ? 'Datos: ' + p.join(' · ') + '.' : '';
 }
 
+// Strava del atleta: estado y últimas actividades, con botón para sincronizar desde aquí.
+// Si el cliente aún no tiene ficha de running, el botón la crea (o la une) antes de sincronizar.
+async function pintarStravaCliente(box, clienteId, nombre) {
+  try {
+    const [at] = await db('GET', 'atletas', `?user_id=eq.${clienteId}&select=id,strava_conectado`);
+    let filas = '', estado = 'sin ficha de running todavía';
+    if (at) {
+      estado = at.strava_conectado ? 'conectado' : 'no conectado';
+      const acts = await db('GET', 'actividades', `?atleta_id=eq.${at.id}&select=fecha,nombre,tipo,distancia_m,duracion_s,desnivel_m,strava_id&order=inicio.desc&limit=10`);
+      filas = acts.map(a => {
+        const km = a.distancia_m ? (a.distancia_m / 1000).toFixed(2) + ' km' : '';
+        const min = a.duracion_s ? Math.round(a.duracion_s / 60) + ' min' : '';
+        const des = a.desnivel_m ? '+' + Math.round(a.desnivel_m) + ' m' : '';
+        const det = [a.tipo, km, min, des].filter(Boolean).join(' · ');
+        const enlace = a.strava_id ? ` · <a href="https://www.strava.com/activities/${esc(String(a.strava_id))}" target="_blank" rel="noopener">Ver en Strava</a>` : '';
+        return `<div class="zona"><b>${esc(String(a.fecha || ''))} · ${esc(a.nombre || a.tipo || 'Actividad')}</b><div class="muted">${esc(det)}${enlace}</div></div>`;
+      }).join('');
+    }
+    box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">Estado: ${estado}</p>
+      <div class="row"><button class="sec" type="button" data-sync-strava>Sincronizar Strava</button></div>
+      ${filas || '<p class="muted">Sin actividades de Strava todavía.</p>'}</div>`;
+    box.querySelector('[data-sync-strava]').onclick = async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Sincronizando…';
+      try {
+        const atletaId = at ? at.id : await asegurarFichaRes({ id: clienteId, nombre });
+        const r = await fetch(`${SB_URL}/functions/v1/strava-funcion-ts`, {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (S.access || SB_KEY) },
+          body: JSON.stringify({ accion: 'sincronizar', atleta_id: atletaId })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.error) throw new Error(j.error || 'Error ' + r.status);
+        alert(`${j.actividades} actividades de los últimos 30 días. ${j.marcadas} sesiones marcadas como hechas.`);
+      } catch (err) { alert(err.message); }
+      pintarStravaCliente(box, clienteId, nombre);
+    };
+  } catch (e) {
+    box.innerHTML = `<div class="card"><h3>Strava</h3><p class="muted">No se pudo cargar: ${esc(e.message)}</p></div>`;
+  }
+}
 async function tabCarga(host, clienteId, nombre) {
   $(host).innerHTML = `<div class="atl-carga"><div class="card cab-carga" style="padding:10px 14px"><div class="filtros">
       <label>Ver</label><div class="seg" id="carga-vista">
         <button aria-pressed="true" data-v="global">Global (resistencia + fuerza)</button>
         <button aria-pressed="false" data-v="fuerza">Fuerza</button></div></div></div></div>
+    <div id="carga-strava"></div>
     <div id="carga-cont"><div class="card"><p class="muted">Calculando la carga…</p></div></div>`;
   const cont = $('#carga-cont');
+  pintarStravaCliente($('#carga-strava'), clienteId, nombre);
   const ver = async v => {
     document.querySelectorAll('#carga-vista button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
     cont.innerHTML = '<div class="card"><p class="muted">Calculando la carga…</p></div>';

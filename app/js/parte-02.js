@@ -477,7 +477,7 @@ function leerPlantilla(ws){
       const principal=todos.filter(b=>b.nombre.startsWith("Parte principal"));
       const bloquesP=principal.length?[{nombre:"Parte principal",ejercicios:principal.flatMap(b=>b.ejercicios)}]:[];
       const orden=[...todos.filter(b=>!b.nombre.startsWith("Parte principal")),...bloquesP];
-      sesiones.push({fecha,titulo:dia+(micro?" · Microciclo "+micro:""),bloques:orden});
+      sesiones.push({fecha,titulo:dia,microciclo:micro||null,bloques:orden});
     });
   });
   return sesiones;
@@ -501,9 +501,9 @@ async function leerExcel(file){
     }
     const H=filas[hi].map(norm);
     const c=n=>H.findIndex(h=>h.startsWith(n));
-    const iF=c("fecha"),iB=c("bloque"),iE=c("ejercicio"),iS=c("series"),iR=c("reps"),iI=c("intensidad"),iP=c("rpe"),iN=c("notas");
+    const iF=c("fecha"),iB=c("bloque"),iE=c("ejercicio"),iS=c("series"),iR=c("reps"),iI=c("intensidad")>=0?c("intensidad"):c("carga"),iP=c("rpe"),iN=c("notas"),iSem=c("semana"),iO=c("orden");
     const get=(r,i)=>i>=0?String(r[i]??"").trim():"";
-    const porFecha=new Map();
+    const porFecha=new Map(), microPorFecha=new Map();
     const rng=XLSX.utils.decode_range(ws["!ref"]);
     for(let k=hi+1;k<filas.length;k++){
       const r=filas[k];
@@ -512,13 +512,20 @@ async function leerExcel(file){
       const video=iE>=0?linkCelda(ws,XLSX.utils.encode_cell({r:rng.s.r+k,c:rng.s.c+iE})):"";
       const fecha=get(r,iF)||hoja;
       if(!porFecha.has(fecha)) porFecha.set(fecha,new Map());
+      if(!microPorFecha.has(fecha)) microPorFecha.set(fecha,get(r,iSem));
       const bl=porFecha.get(fecha);
       const bn=get(r,iB)||"General";
       if(!bl.has(bn)) bl.set(bn,[]);
-      bl.get(bn).push(normEj({ej,ser:get(r,iS),rep:get(r,iR),int:get(r,iI),rpe:get(r,iP),prog:get(r,iN),video}));
+      // Banda/tubo/goma que esté en las notas pasa a Intensidad si la casilla de carga está vacía o con guion
+      let intV=get(r,iI), nota=get(r,iN);
+      const mb=nota.match(/\b(?:banda|miniband|tubo|goma)\s+(?:verde|amarill[ao]|roj[ao]|negr[ao]|azul|naranja|turquesa|morad[ao]|lila|blanc[ao]|ros[ao]|gris|dorad[ao]|platead[ao])\b/i);
+      if(mb&&(!intV||/^[—–-]$/.test(intV))){intV=mb[0];nota=nota.replace(mb[0],"").replace(/^[\s;,·.]+|[\s;,·.]+$/g,"")}
+      // Orden tipo A1, B2… marca la superserie; en calentamiento («MOVILIDAD») no hay código
+      const ordenV=get(r,iO), cod=/^[A-Za-z]\d*$/.test(ordenV)&&!/calent/i.test(bn)?ordenV.toUpperCase():"";
+      bl.get(bn).push(normEj({cod,ej,ser:get(r,iS),rep:get(r,iR),int:intV,rpe:get(r,iP),prog:nota,video}));
     }
     for(const [fecha,bl] of porFecha){
-      lote.push({fecha,titulo:fecha===hoja?hoja:`${hoja} · ${fecha}`,bloques:[...bl].map(([nombre,ejercicios])=>({nombre,ejercicios}))});
+      lote.push({fecha,titulo:fecha===hoja?hoja:`${hoja} · ${fecha}`,microciclo:microPorFecha.get(fecha)||null,bloques:[...bl].map(([nombre,ejercicios])=>({nombre,ejercicios}))});
     }
   }
   // Si un ejercicio aparece en varias sesiones y solo en una tiene enlace, se comparte el enlace por nombre
@@ -614,7 +621,8 @@ function abrirPicker(btn){
   document.body.appendChild(ov);
   hojaPick=ov;
 }
-function sesionHTML(s,editable,conLeyenda=editable,plan=false){
+// verCarga: las anotaciones de progresión de carga (📈) solo las ve el entrenador
+function sesionHTML(s,editable,conLeyenda=editable,plan=false,verCarga=false){
   const R=s.registro||{};
   const dis=editable?"":"disabled";
   const RIR_OPTS=[0,1,2,3,4,5];
@@ -636,14 +644,14 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
     const esResis=x=>{const e=normEj(x);return /['’′]|\bmin\b|\bkm\b|\d\s*h\b/i.test(String(e.rep))||/\bZ\s?[1-8]\b|\bFC\b|min\/km|ritmo/i.test(String(e.int))};
     const tarjeta=({x})=>{const e=normEj(x);const dosis=[e.ser,e.rep].filter(v=>String(v).trim()!=="").map(v=>esc(String(v))).join(" × ");
       const chips=[e.int?`<span class="ec-chip">${esc(e.int)}</span>`:"",e.rir?`<span class="ec-chip">RIR objetivo ${esc(String(e.rir).replace(".",","))}</span>`:"",e.rpe?`<span class="ec-chip">RPE objetivo ${esc(String(e.rpe).replace(".",","))}</span>`:""].join("");
-      return `<div class="ecard"><div class="ec-t">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>${dosis?`<div class="ec-main">${dosis}</div>`:""}${chips?`<div class="ec-chips">${chips}</div>`:""}${e.nota?`<div class="ec-nota">📝 ${esc(e.nota)}</div>`:""}${e.prog?`<div class="ec-nota">📈 ${esc(e.prog)}</div>`:""}</div>`};
+      return `<div class="ecard"><div class="ec-t">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>${dosis?`<div class="ec-main">${dosis}</div>`:""}${chips?`<div class="ec-chips">${chips}</div>`:""}</div>`};
     const separar=!plan;
     const itemsRes=separar?g.items.filter(it=>esResis(it.x)):[];
     const itemsFza=separar?g.items.filter(it=>!esResis(it.x)):g.items;
     if(itemsRes.length&&!itemsFza.length) return cab+itemsRes.map(tarjeta).join("");
     const gItems=itemsFza;
     const cab2=(!plan&&gItems.length)?`<div class="ghead2"><span>Ejercicio</span><span>Series</span><span>Reps</span><span>Carga</span><span>Estado</span><span>RIR</span><span>RPE</span></div>`:"";
-    return cab+itemsRes.map(tarjeta).join("")+cab2+gItems.map(({x,bi,ei},idx)=>{const e=normEj(x),k=bi+"-"+ei,r=R[k]||{};const sep=idx>0&&letra(x)!==letra(gItems[idx-1].x)?" sep":"";
+    const filasF=gItems.map(({x,bi,ei},idx)=>{const e=normEj(x),k=bi+"-"+ei,r=R[k]||{};const sep=idx>0&&letra(x)!==letra(gItems[idx-1].x)?" sep":"";
       const dosis=[e.ser,e.rep].filter(v=>String(v).trim()!=="").map(v=>esc(String(v))).join(" × ");
       if(plan){
         const hecho=[r.rir!==undefined&&r.rir!==""?`RIR ${esc(String(r.rir).replace(".",","))}`:"",r.rpe!==undefined&&r.rpe!==""?`RPE ${esc(String(r.rpe).replace(".",","))}`:""].filter(Boolean).join(" · ");
@@ -657,10 +665,10 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
         <div class="xf"><i>RPE</i><input class="pl" data-pk="${k}" data-pf="rpe" inputmode="decimal" value="${esc(e.rpe)}"></div>
       </div>
       <div class="xf xvid"><i>Vídeo</i><input class="pl pl-vid" type="url" inputmode="url" data-pk="${k}" data-pf="video" value="${esc(e.video)}" placeholder="Enlace del vídeo (vacío = sin vídeo)"></div>
-      ${e.nota?`<div class="gsub">📝 ${esc(e.nota)}</div>`:""}${hecho?`<div class="gsub">✅ Lo que hizo: ${hecho}</div>`:""}
+      ${hecho?`<div class="gsub">✅ Lo que hizo: ${hecho}</div>`:""}
     </div>`}
       const kgPlan=/^\s*(\d+(?:[.,]\d+)?)\s*kg\s*$/i.exec(String(e.int??""));   // kg planificados: van en la casilla Kg, no bajo el nombre
-      const det=[e.nota?`📝 ${esc(e.nota)}`:"",e.prog?`📈 ${esc(e.prog)}`:""].filter(Boolean).join(" · ");
+      const det="";   // las notas y la progresión no se muestran debajo del ejercicio (quedan en el editor)
       return `<div class="grow xr2${sep}">
       <div class="gname">${e.cod?`<b>${esc(e.cod)}</b> `:""}${nombreVideo(e)}${btnVideoMini(e)}</div>
       <input data-k="${k}" data-f="ser" inputmode="numeric" placeholder="${esc(e.ser)}" value="${esc(r.ser)}" ${dis} aria-label="Series hechas">
@@ -670,7 +678,8 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false){
       ${pick(k,"rir",r.rir,false,editable,e.rir)}
       ${pick(k,"rpe",r.rpe,true,editable,e.rpe)}
       ${det?`<div class="gdet">${det}</div>`:""}
-    </div>`}).join("");
+    </div>`});
+    return cab+itemsRes.map(tarjeta).join("")+cab2+filasF.join("");
   }).join("");
   const hayObj=grupos.some(g=>g.items.some(({x})=>{const e=normEj(x);const res=/['’′]|\bmin\b|\bkm\b|\d\s*h\b/i.test(String(e.rep))||/\bZ\s?[1-8]\b|\bFC\b|min\/km|ritmo/i.test(String(e.int));return !res&&(e.rir||e.rpe)}));
   if(plan) return `<div class="plan-edit">`+bloques+`</div>`+`<p class="obj-ayuda">Puedes escribir directamente en <b>Ejercicio</b>, <b>Series</b>, <b>Reps</b>, <b>Intensidad</b>, <b>Enlace del vídeo</b>, <b>RIR</b> y <b>RPE</b>, y guardar con «Guardar cambios». Para añadir o quitar ejercicios y bloques, usa «Editar».</p>`+`<div class="muted" style="margin-top:10px">Comentario del entrenamiento</div><textarea data-k="s" data-f="com" placeholder="Cómo ha ido la sesión" rows="2">${esc((R.s||{}).com)}</textarea>`;
@@ -867,13 +876,14 @@ async function copiarTexto(t){
 
 function abrirEditor(s,alGuardar,opc={}){
   let modoTexto=true;                                   // la edición de sesiones es solo por texto
-  let st={titulo:s.titulo||"",fecha:s.fecha||"",bloques:(s.bloques||[]).map(b=>({nombre:b.nombre||"",seguimiento:esSeguimiento(b),ejercicios:(b.ejercicios||[]).map(normEj)}))};
+  let st={titulo:s.titulo||"",fecha:s.fecha||"",microciclo:limpiaMicro(s.microciclo),bloques:(s.bloques||[]).map(b=>({nombre:b.nombre||"",seguimiento:esSeguimiento(b),ejercicios:(b.ejercicios||[]).map(normEj)}))};
   const ov=document.createElement("div");
   ov.className="modal";
   ov.innerHTML=`<div class="modal-card"><h3>Editar sesión</h3><div id="ed"></div></div>`;
   document.body.appendChild(ov);
   const leer=()=>({
     titulo:ov.querySelector("#e-tit").value.trim(),
+    microciclo:ov.querySelector("#e-mic").value.trim(),
     fecha:ov.querySelector("#e-fe").value.trim(),
     bloques:modoTexto?textoABloques(ov.querySelector("#e-txt").value):[...ov.querySelectorAll(".e-bl")].map(bd=>({
       nombre:bd.querySelector(".e-bn").value.trim(),
@@ -884,6 +894,7 @@ function abrirEditor(s,alGuardar,opc={}){
   const pintar=()=>{
     ov.querySelector("#ed").innerHTML=`
       <label>Título <input id="e-tit" value="${esc(st.titulo)}"></label>
+      <label>Microciclo (opcional) <input id="e-mic" value="${esc(st.microciclo)}" placeholder="ej. 2" style="max-width:160px"></label>
       <label>Fecha <span class="row" style="gap:8px"><input id="e-fe" value="${esc(st.fecha)}" placeholder="dd/mm/aaaa" style="flex:1"><input type="date" id="e-fe-d" value="${parseFecha(st.fecha)?isoLocal(parseFecha(st.fecha)):""}" style="flex:1" title="Elegir en el calendario"></span></label>
       <div class="row e-modos">
         <button class="sec" data-act="copiar">📋 Copiar sesión</button>
@@ -1005,11 +1016,11 @@ function tabHistorial(ses,cliente=false,res=[]){
             if(esRes){const h=resHecha(s);return `<details class="card sesion res${h?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${esc(resPartes(s)[0])}</h3><small class="muted">${h?"Hecha ✓":"Pendiente"}</small></summary>
           <div style="margin-top:10px">${s.descripcion?textoClaro(s.descripcion):'<p class="muted">Sin detalles</p>'}</div></details>`}
             const h=hecho(s);return `<details class="card sesion${h?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3><small class="muted">${h?"Hecha ✓":"Pendiente"}</small></summary>
-          <div style="margin-top:10px">${sesionHTML(s,false)}</div></details>`}).join("")
+          <div style="margin-top:10px">${sesionHTML(s,false,false,false,!cliente)}</div></details>`}).join("")
           : '<p class="muted">Todavía no tienes entrenamientos. Aparecerán aquí en cuanto tu entrenador los programe.</p>')
       : (hechos.length
           ? hechos.map(s=>`<details class="card"><summary><b>${tituloSesion(s)}</b></summary>
-          <div style="margin-top:10px">${sesionHTML(s,false)}</div></details>`).join("")
+          <div style="margin-top:10px">${sesionHTML(s,false,false,false,!cliente)}</div></details>`).join("")
           : '<p class="muted">Todavía no hay entrenamientos realizados. Aparecerán aquí cuando se guarde el registro.</p>')}`;
 }
 async function tabHistorialCliente(host="#tab"){
@@ -1305,7 +1316,7 @@ async function fichaCliente(id){
           if(!confirm(`Ya hay ${previas.length} sesión(es) con esas fechas${conReg?` (${conReg} con registros del cliente)`:""}. Se sustituirán por las nuevas. ¿Continuar?`)) return;
           await db("DELETE","sesiones",`?id=in.(${previas.map(p=>p.id).join(",")})`,null,"return=minimal");
         }
-        await db("POST","sesiones","",lote.map(s=>({cliente_id:id,fecha:s.fecha,titulo:s.titulo,bloques:s.bloques,registro:{}})),"return=minimal");
+        await db("POST","sesiones","",lote.map(s=>({cliente_id:id,fecha:s.fecha,titulo:s.titulo,microciclo:s.microciclo||null,bloques:s.bloques,registro:{}})),"return=minimal");
         fichaCliente(id);
       }catch(err){msg("#m",err.message,false)}
     };
@@ -1705,7 +1716,7 @@ const resTarjeta=(p,admin,zonas,abierta=false,verOn=false)=>{
   const c=RES_COLOR[p.tipo]||RES_COLOR.otro, [tit,desc]=resPartes(p);
   const sel=(v,o)=>Object.entries(o).map(([k,t])=>`<option value="${k}"${String(v??"")===k?" selected":""}>${t}</option>`).join("");
   const pasos=Array.isArray(p.pasos)&&p.pasos.length?`<ol class="res-pasos">${p.pasos.map(ps=>`<li>${esc(textoPasoF(ps,zonas))}</li>`).join("")}</ol>`:"";
-  return `<div class="ses-grupo${verOn?" ver-on":""}"><div class="resumen-ver">${esc(resPartes(p)[1]||"Sin descripción")}</div><details class="card sesion-res" data-res="${p.id}" style="border-left:6px solid ${c};background:${c}14"${abierta?" open":""}><summary class="res-sum"><div class="res-tipo" style="color:${c}">🏃 ${esc(RES_NOMBRE[p.tipo]||"Resistencia")}${p.duracion_min?` · ${p.duracion_min} min`:""}${resHecha(p)?' <span class="res-ok">✓ Hecha</span>':""}</div>
+  return `<div class="ses-grupo${verOn?" ver-on":""}"><details class="card sesion-res" data-res="${p.id}" style="border-left:6px solid ${c};background:${c}14"${abierta?" open":""}><summary class="res-sum"><div class="res-tipo" style="color:${c}">🏃 ${esc(RES_NOMBRE[p.tipo]||"Resistencia")}${p.duracion_min?` · ${p.duracion_min} min`:""}${resHecha(p)?' <span class="res-ok">✓ Hecha</span>':""}</div>
     <h3>${esc(tit)}</h3></summary>
     ${desc?`<div class="res-desc">${textoClaro(desc)}</div>`:""}
     ${pasos}
@@ -1922,7 +1933,7 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
           return `<div data-dia="${k}" class="cal-d${k===isoLocal(hoy)?" hoy":""}${lista.length?" tiene":""}"><span class="cal-num">${d.getDate()}</span>${chips}${lista.length>2?`<span class="cal-mas">+${lista.length-2}</span>`:""}</div>`;
         }).join("")}
       </div>
-      <div class="cal-lista">${delMes.length?delMes.map(({s,d})=>fila(s,`<b>${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}</b> ${nombreEntreno(s)}`)).join(""):'<p class="muted">No hay sesiones este mes.</p>'}</div>
+      <div class="cal-lista">${delMes.length?listaConMicro(delMes,(s,d)=>fila(s,`<b>${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}</b> ${nombreEntreno(s)}`)):'<p class="muted">No hay sesiones este mes.</p>'}</div>
       ${sinFecha.length?`<details class="cal-sin"><summary>Sin fecha (${sinFecha.length})</summary>${sinFecha.map(s=>fila(s,esc(s.titulo||"Sesión"))).join("")}</details>`:""}
       <div id="calDet"></div>`;
     $("#calPrev").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()-1,1);pintar()};
@@ -1941,6 +1952,13 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
 let CAL_OCULTO=false;
 const pantallaPequena=()=>window.innerWidth<760||window.innerHeight<720;
 let RES_ACTIVA=false;
+// Microciclo de una sesión (columna sesiones.microciclo). Acepta "2" o "Microciclo 2" y devuelve "2"
+function limpiaMicro(t){return String(t||"").replace(/^\s*microciclo\s*/i,"").trim()}
+// Lista del mes con una cabecera «Microciclo X» cada vez que cambia el microciclo
+function listaConMicro(items,pintarFila){
+  let previo="";
+  return items.map(({s,d})=>{const m=limpiaMicro(s.microciclo);const cab=m&&m!==previo?`<div class="micro-cab">Microciclo ${esc(m)}</div>`:"";previo=m;return cab+pintarFila(s,d)}).join("");
+}
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
@@ -2003,11 +2021,9 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     return `<div class="card lista-panel"><div class="row" style="justify-content:space-between"><h3>${quiere?"✅ Entrenos realizados":"⏳ Entrenos pendientes"} (${items.length})</h3><button class="sec" data-cerrarlista>✕</button></div>${filas||`<p class="muted">${quiere?"Todavía no hay entrenos realizados.":"No quedan entrenos pendientes."}</p>`}</div>`;
   };
 
-  const resumenFuerza=s=>{const ejs=(s.bloques||[]).flatMap(b=>(b.ejercicios||[]).map(x=>normEj(x))).filter(e=>e.ej);
-    return esc(ejs.map(e=>[e.ej,[e.ser,e.rep].filter(v=>String(v??"").trim()!=="").join(" × ")].filter(Boolean).join(" — ")).join("\n")||"Sin ejercicios")};
-  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo${verSet.has(String(s.id))?" ver-on":""}"><div class="resumen-ver">${resumenFuerza(s)}</div><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
+  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
       ${admin?(ed?`<div class="row e-modos ses-barra"><button class="gold" data-edtxt="${s.id}">✏️ Editar como texto</button><button class="sec" data-ed="${s.id}">▦ Editar en tabla</button><button class="sec" data-copses="${s.id}">📋 Copiar sesión</button><button class="sec" data-pegses="${s.id}">📥 Pegar sesión</button><span class="muted" data-bst="${s.id}"></span></div>`:`<div class="row e-modos ses-barra"><button class="gold" data-editar="${s.id}">✏️ Editar</button><button class="sec" data-copses="${s.id}">📋 Copiar</button><span class="muted" data-bst="${s.id}"></span></div>`):""}
-      ${sesionHTML(s,true,true,ed)}
+      ${sesionHTML(s,true,true,ed,admin)}
       <div class="row"><button data-save="${s.id}">${admin?"Guardar cambios":"Guardar registro"}</button>${admin?`${ed?`<button class="sec" data-cerrar="${s.id}">✔ Cerrar edición</button>`:""}<button class="danger" data-del="${s.id}">Borrar</button>`:""}<span class="muted" data-st="${s.id}"></span></div>
       <div class="row mover"><label>${admin?"Mover o copiar a otro día":"Mover a otro día"} <input type="date" data-mover-in="${s.id}"></label><button class="sec" data-mover="${s.id}">${admin?"Mover / copiar":"Mover"}</button></div></details></div>`};
   const moverA=async(id,val)=>{
@@ -2034,7 +2050,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         }
       }else{
         if(accion==="mover") await db("PATCH","sesiones",`?id=eq.${rid}`,{fecha:txt},"return=minimal");
-        else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txt,titulo:item.titulo,bloques:item.bloques,registro:{}},"return=minimal");
+        else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txt,titulo:item.titulo,microciclo:item.microciclo||null,bloques:item.bloques,registro:{}},"return=minimal");
       }
       await tabEntrenosCal(host,clienteId,admin,val,(accion==="mover"?"Sesión movida al ":"Sesión copiada al ")+txt);
     }catch(e){aviso="No se pudo "+accion+": "+e.message; pintar()}
@@ -2058,7 +2074,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
   const verSet=new Set();
   // Acciones al pasar el cursor por una sesión del calendario (Ver / Abrir / Editar)
   const popCal=t=>{const pid=t._res?"r:"+t.id:String(t.id);
-    return `<span class="cal-pop"><button type="button" data-pv="ver" data-pid="${pid}">👁 Ver</button><button type="button" data-pv="abrir" data-pid="${pid}">↗ Abrir</button>${admin?`<button type="button" data-pv="editar" data-pid="${pid}">✏️ Editar</button>`:""}</span>`};
+    return `<span class="cal-pop"><button type="button" data-pv="abrir" data-pid="${pid}">↗ Abrir</button>${admin?`<button type="button" data-pv="editar" data-pid="${pid}">✏️ Editar</button>`:""}</span>`};
   const cw=(t,html)=>`<span class="cal-cw">${html}${popCal(t)}</span>`;
   const pintar=()=>{
     const y=mes.getFullYear(), mo=mes.getMonth();
@@ -2219,7 +2235,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
               }else{
                 const [y3,m3,d3]=nueva.split("-"), txtF=`${d3}/${m3}/${y3}`;
                 if(mover) await db("PATCH","sesiones",`?id=eq.${x.id}`,{fecha:txtF},"return=minimal");
-                else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txtF,titulo:x.titulo,bloques:x.bloques,registro:{}},"return=minimal");
+                else await db("POST","sesiones","",{cliente_id:clienteId,fecha:txtF,titulo:x.titulo,microciclo:x.microciclo||null,bloques:x.bloques,registro:{}},"return=minimal");
               }
             }
             await tabEntrenosCal(host,clienteId,admin,ld,`Semana ${mover?"movida":"copiada"}: ${lista.length} sesión(es) al ${txtDia(ld)}`);
@@ -2307,19 +2323,23 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     // Mover con la fecha elegida (ambas pestañas)
     // Sesiones de resistencia: guardar registro (cliente) o comentario/edición (entrenador)
     cont.querySelectorAll("[data-resguardar]").forEach(b=>b.onclick=async()=>{
-      const id=b.dataset.resguardar, card=cont.querySelector(`[data-res="${id}"]`), st=cont.querySelector(`[data-resst="${id}"]`);
-      const v=f=>{const el=card.querySelector(`[data-rf="${f}"]`);return el?el.value.trim():undefined};
-      const num=t=>{if(t===""||t===undefined)return null;const n=Number(String(t).replace(",","."));return Number.isFinite(n)?n:NaN};
-      const cambios={estado:v("estado"),rpe:num(v("rpe")),km_reales:num(v("km_reales")),duracion_real_min:(()=>{const q=minutosDesdeTexto(v("duracion_real_min"));return q===null?null:q})(),notas_atleta:v("notas_atleta")||null};
-      if(admin) cambios.comentario_entrenador=v("comentario_entrenador")||null;
-      if([cambios.km_reales,cambios.duracion_real_min].some(Number.isNaN)){st.textContent="Km y minutos tienen que ser números";return}
+      const id=b.dataset.resguardar;
+      const card=cont.querySelector(`[data-res="${id}"]`), st=cont.querySelector(`[data-resst="${id}"]`);
+      const mostrar=t=>{ if(st) st.textContent=t; else alert(t) };
       try{
-        const pr=resis.find(x=>x.id===id)||{};
-        await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=minimal");
+        if(!card) throw new Error("No encuentro la tarjeta de la sesión. Recarga la página.");
+        const v=f=>{const el=card.querySelector(`[data-rf="${f}"]`);return el?el.value.trim():undefined};
+        const num=t=>{if(t===""||t===undefined)return null;const n=Number(String(t).replace(",","."));return Number.isFinite(n)?n:NaN};
+        const cambios={estado:v("estado"),rpe:num(v("rpe")),km_reales:num(v("km_reales")),duracion_real_min:minutosDesdeTexto(v("duracion_real_min")),notas_atleta:v("notas_atleta")||null};
+        if(admin) cambios.comentario_entrenador=v("comentario_entrenador")||null;
+        if([cambios.km_reales,cambios.duracion_real_min].some(Number.isNaN)) throw new Error("Km y minutos tienen que ser números");
+        const pr=resis.find(x=>String(x.id)===String(id))||{};
+        const filas=await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=representation");
+        if(!filas||!filas.length) throw new Error("No se ha guardado: el servidor no ha aceptado el cambio (permisos o sesión no encontrada). Avisa a tu entrenador.");
         Object.assign(pr,cambios);
         if(!admin&&cambios.estado==="hecha") mostrarMotivacion(motivarCompletado({tipo:"resis",rpe:cambios.rpe,km:cambios.km_reales,ses:resPartes(pr)[0]}));
         aviso=admin?"Sesión guardada":(cambios.estado==="hecha"?"¡Bien hecho! Sesión registrada ✓":"Guardado ✓"); pintar();
-      }catch(e){st.textContent="Error: "+e.message}
+      }catch(e){ mostrar("Error: "+(e&&e.message?e.message:e)); }
     });
     if(admin){
       cont.querySelectorAll("[data-reseditar]").forEach(b=>b.onclick=()=>{
@@ -2397,7 +2417,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         const [yy,mm,dd]=diaSel.split("-");
         const nueva={titulo:"",fecha:`${dd}/${mm}/${yy}`,bloques:[]};
         abrirEditor(nueva,async st=>{
-          await db("POST","sesiones","",{cliente_id:clienteId,fecha:st.fecha,titulo:st.titulo,bloques:st.bloques,registro:{}},"return=minimal");
+          await db("POST","sesiones","",{cliente_id:clienteId,fecha:st.fecha,titulo:st.titulo,microciclo:st.microciclo||null,bloques:st.bloques,registro:{}},"return=minimal");
           const di=parseFecha(st.fecha);
           await tabEntrenosCal(host,clienteId,admin,di?isoLocal(di):diaSel,"Entreno creado en el calendario");
         },opc);
@@ -2409,7 +2429,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       const editarSes=(id,opc)=>{
         const s=todas.find(x=>x.id===id);
         abrirEditor(s,async st=>{
-          await db("PATCH","sesiones",`?id=eq.${s.id}`,{titulo:st.titulo,fecha:st.fecha,bloques:st.bloques},"return=minimal");
+          await db("PATCH","sesiones",`?id=eq.${s.id}`,{titulo:st.titulo,fecha:st.fecha,microciclo:st.microciclo||null,bloques:st.bloques},"return=minimal");
           fichaCliente(clienteId);
         },opc);
       };
