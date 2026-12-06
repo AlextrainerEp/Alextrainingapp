@@ -19,11 +19,11 @@ t('RPE 4 sin tope: +2 repeticiones antes de subir carga', () => {
 t('RPE 5 y 6,9: +2 repeticiones, misma carga', () => {
   for (const rpe of [5, 6.9]) { const r = d({ rpe, reps: 9 }); assert.equal(r.repsNuevas, 11); assert.equal(r.kgNuevos, 20); }
 });
-t('RPE 7 y 7,5: +1 repetición, misma carga', () => {
-  for (const rpe of [7, 7.5]) { const r = d({ rpe, reps: 9 }); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20); }
+t('RPE 7 a menos de 7,5: +1 repetición, misma carga', () => {
+  for (const rpe of [7, 7.4]) { const r = d({ rpe, reps: 9 }); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20); }
 });
-t('RPE > 7,5 a 8: mantener todo', () => {
-  for (const rpe of [7.6, 8]) { const r = d({ rpe }); assert.equal(r.accion, 'mantener'); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20); }
+t('RPE 7,5 a 8: mantener todo', () => {
+  for (const rpe of [7.5, 7.6, 8]) { const r = d({ rpe }); assert.equal(r.accion, 'mantener'); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20); }
 });
 t('RPE > 8: baja 2 repeticiones y no cambia la carga', () => {
   const r = d({ rpe: 9, reps: 10 });

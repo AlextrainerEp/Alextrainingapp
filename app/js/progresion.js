@@ -88,7 +88,7 @@
       return sumarReps(2, 'RPE < 5: +2 repeticiones hasta el tope antes de subir carga');
     }
     if (rpe < 7) return sumarReps(2, 'RPE 5 a 6,9: +2 repeticiones, misma carga');
-    if (rpe <= 7.5) return sumarReps(1, 'RPE 7 a 7,5: +1 repetición, misma carga');
+    if (rpe < 7.5) return sumarReps(1, 'RPE 7 a menos de 7,5: +1 repetición, misma carga');
     if (rpe <= 8) return { accion: 'mantener', repsNuevas: reps, kgNuevos: kg, motivo: 'RPE 7,5 a 8: mantener carga y repeticiones' };
     return { accion: 'bajar_reps', repsNuevas: Math.max(min, reps - 2), kgNuevos: kg, motivo: 'RPE > 8: baja 2 repeticiones y revisa la carga' };
   }
