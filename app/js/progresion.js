@@ -8,7 +8,8 @@
  *   5 a < 7       → +2 repeticiones, misma carga
  *   7 a 7,5       → +1 repetición, misma carga
  *   > 7,5 a 8     → mantener carga y repeticiones
- *   > 8           → −2 repeticiones y revisar la carga (no cambia la carga)
+ *   > 8           → −2 repeticiones (sin bajar del mínimo); si ya está en el mínimo,
+ *                   baja la carga un paso y vuelve al máximo de repeticiones
  * Si al sumar repeticiones se supera el tope del rango: sube carga y vuelve al mínimo.
  * Bloqueos (dolor, mareo) y semana de descarga anulan la progresión.
  * Se expone como window.ATLProgresion (y module.exports en Node).
@@ -90,7 +91,11 @@
     if (rpe < 7) return sumarReps(2, 'RPE 5 a 6,9: +2 repeticiones, misma carga');
     if (rpe < 7.5) return sumarReps(1, 'RPE 7 a menos de 7,5: +1 repetición, misma carga');
     if (rpe <= 8) return { accion: 'mantener', repsNuevas: reps, kgNuevos: kg, motivo: 'RPE 7,5 a 8: mantener carga y repeticiones' };
-    return { accion: 'bajar_reps', repsNuevas: Math.max(min, reps - 2), kgNuevos: kg, motivo: 'RPE > 8: baja 2 repeticiones y revisa la carga' };
+    if (reps > min) return { accion: 'bajar_reps', repsNuevas: Math.max(min, reps - 2), kgNuevos: kg, motivo: 'RPE > 8: baja 2 repeticiones y mantén la carga' };
+    if (kg === null) return { ...base, accion: 'sin_datos', motivo: 'RPE > 8 en el mínimo de repeticiones y sin carga registrada: revisa a mano' };
+    const nueva = redondeo(kg - paso, paso);
+    if (nueva <= 0 || nueva >= kg) return { ...base, accion: 'sin_cambio', motivo: 'RPE > 8 en el mínimo de repeticiones: no hay carga inferior que proponer' };
+    return { accion: 'bajar_carga', repsNuevas: max, kgNuevos: nueva, motivo: 'RPE > 8 en el mínimo de repeticiones: baja la carga un paso y vuelve al máximo de repeticiones' };
   }
 
   /**

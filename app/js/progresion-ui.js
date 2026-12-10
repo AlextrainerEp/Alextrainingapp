@@ -61,19 +61,17 @@
   /** Pestaña Progresión: propuesta automática por ejercicio y ajuste manual. */
   async function tabProgresion(host, clienteId, nombre) {
     const el = $(host);
-    const paso = 2.5;
+    const pasoDefecto = 2.5;
+    // Estado por ejercicio (sobrevive a los repintados de la lista)
+    const bloqueos = {};   // nombre → 'dolor' | 'mareo' | undefined
+    const pasos = {};      // nombre → paso de carga en kg
     el.innerHTML = `<div class="prog">
       <p class="muted">Propuesta de progresión según lo que ha hecho ${esc2(nombre || 'el entrenado')}. Se aplica a sus sesiones pendientes; el entrenado no tiene que hacer nada.</p>
       <div class="card">
-        <label>Estado de hoy
-          <select id="pg-bloq">
-            <option value="">Sin bloqueo</option>
-            <option value="dolor">Dolor: no progresar</option>
-            <option value="mareo">Mareo o desvanecimiento: no progresar</option>
-          </select></label>
-        <label>Paso de carga (kg)
-          <input id="pg-paso" type="number" step="0.5" min="0.5" value="${paso}"></label>
+        <label>Paso de carga por defecto (kg)
+          <input id="pg-paso" type="number" step="0.5" min="0.5" value="${pasoDefecto}"></label>
         <label><input type="checkbox" id="pg-desc"> Las próximas sesiones son de descarga</label>
+        <p class="muted">Dolor o mareo se marcan en cada ejercicio; el paso se puede cambiar en cada uno.</p>
       </div>
       <div id="pg-lista"><p class="muted">Cargando…</p></div></div>`;
 
@@ -83,9 +81,13 @@
     const nombres = ejerciciosDelCliente(ses, hoy);
     if (!nombres.length) { lista.innerHTML = '<p class="muted">Todavía no hay ejercicios planificados ni realizados.</p>'; return; }
 
+    const pasoDe = n => pasos[n] ?? (parseFloat(el.querySelector('#pg-paso').value) || pasoDefecto);
+    const bloqueoDe = n => {
+      const b = bloqueos[n];
+      return b === 'dolor' ? 'dolor en este ejercicio' : b === 'mareo' ? 'mareo o desvanecimiento' : null;
+    };
+
     const pintar = () => {
-      const bloq = el.querySelector('#pg-bloq').value;
-      const pasoV = parseFloat(el.querySelector('#pg-paso').value) || paso;
       const desc = el.querySelector('#pg-desc').checked;
       lista.innerHTML = nombres.map((n, i) => {
         const plan = planDe(ses, hoy, n) || {};
@@ -94,14 +96,24 @@
         const kg = ATLProgresion.kgDeInt(plan.int);
         const rpe = u ? u.rpe : null;
         const reps = u ? u.reps : null;
-        const bloqueo = bloq === 'dolor' ? 'dolor' : bloq === 'mareo' ? 'mareo o desvanecimiento' : null;
-        const d = ATLProgresion.decidir({ rpe, reps, rango, kg, paso: pasoV, descarga: desc, bloqueo });
+        const pasoE = pasoDe(n);
+        const d = ATLProgresion.decidir({ rpe, reps, rango, kg, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n) });
         const ultima = u ? `${esc2(u.fecha)}: ${u.reps ?? '—'} reps · ${fmtKg(u.kg)} · RPE ${u.rpe ?? '—'}` : 'Sin datos todavía';
-        const cambia = d.accion === 'subir_reps' || d.accion === 'subir_carga' || d.accion === 'bajar_reps';
+        const cambia = ['subir_reps', 'subir_carga', 'bajar_reps', 'bajar_carga'].includes(d.accion);
         return `<div class="card prog-ej" data-i="${i}">
           <b>${esc2(n)}</b>
           <p class="muted">Plan: ${esc2(plan.ser || '—')} × ${esc2(plan.rep || '—')} · ${esc2(plan.int || '—')}</p>
           <p class="muted">Última vez: ${ultima}</p>
+          <div class="row">
+            <label>Estado de este ejercicio
+              <select data-bloq="${i}">
+                <option value=""${!bloqueos[n] ? ' selected' : ''}>Sin bloqueo</option>
+                <option value="dolor"${bloqueos[n] === 'dolor' ? ' selected' : ''}>Dolor: no progresar</option>
+                <option value="mareo"${bloqueos[n] === 'mareo' ? ' selected' : ''}>Mareo o desvanecimiento: no progresar</option>
+              </select></label>
+            <label>Paso (kg)
+              <input type="number" min="0.5" step="0.5" value="${pasoE}" data-paso="${i}"></label>
+          </div>
           <p><b>Propuesta:</b> ${cambia ? `${d.repsNuevas ?? '—'} reps · ${fmtKg(d.kgNuevos)}` : 'sin cambio'}<br><span class="muted">${esc2(d.motivo)}</span></p>
           <div class="row">
             <button data-apl="${i}" ${cambia ? '' : 'disabled'}>Aplicar propuesta</button>
@@ -112,7 +124,7 @@
             <label>Kg <input type="number" min="0" step="0.5" value="${d.kgNuevos ?? ''}" data-f="kg"></label>
             <div class="row">
               <button class="sec" data-pm="reps" data-d="-1">− rep</button><button class="sec" data-pm="reps" data-d="1">+ rep</button>
-              <button class="sec" data-pm="kg" data-d="${-pasoV}">− kg</button><button class="sec" data-pm="kg" data-d="${pasoV}">+ kg</button>
+              <button class="sec" data-pm="kg" data-d="${-pasoE}">− kg</button><button class="sec" data-pm="kg" data-d="${pasoE}">+ kg</button>
             </div>
             <button data-aplman="${i}">Aplicar a sesiones pendientes</button>
           </div>
@@ -136,10 +148,18 @@
         const card = b.closest('.prog-ej');
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
-        const bq = el.querySelector('#pg-bloq').value;
-        const bloqueo = bq === 'dolor' ? 'dolor' : bq === 'mareo' ? 'mareo o desvanecimiento' : null;
-        const dd = ATLProgresion.decidir({ rpe: u ? u.rpe : null, reps: u ? u.reps : null, rango: ATLProgresion.rangoReps(plan.rep), kg: ATLProgresion.kgDeInt(plan.int), paso: pasoV, descarga: desc, bloqueo });
+        const desc = el.querySelector('#pg-desc').checked;
+        const dd = ATLProgresion.decidir({ rpe: u ? u.rpe : null, reps: u ? u.reps : null, rango: ATLProgresion.rangoReps(plan.rep), kg: ATLProgresion.kgDeInt(plan.int), paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n) });
         guardar(n, dd.repsNuevas, dd.kgNuevos, b, card.querySelector(`[data-est="${i}"]`));
+      });
+      lista.querySelectorAll('[data-bloq]').forEach(s => s.onchange = () => {
+        bloqueos[nombres[+s.dataset.bloq]] = s.value || undefined;
+        pintar();
+      });
+      lista.querySelectorAll('[data-paso]').forEach(s => s.onchange = () => {
+        const n = nombres[+s.dataset.paso], v = parseFloat(s.value);
+        if (v > 0) pasos[n] = v; else delete pasos[n];
+        pintar();
       });
       lista.querySelectorAll('[data-man]').forEach(b => b.onclick = () => {
         const ed = lista.querySelector(`[data-manedit="${b.dataset.man}"]`);
@@ -159,7 +179,6 @@
       });
     };
 
-    el.querySelector('#pg-bloq').onchange = pintar;
     el.querySelector('#pg-paso').onchange = pintar;
     el.querySelector('#pg-desc').onchange = pintar;
     pintar();

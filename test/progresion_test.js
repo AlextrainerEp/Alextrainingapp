@@ -29,8 +29,21 @@ t('RPE > 8: baja 2 repeticiones y no cambia la carga', () => {
   const r = d({ rpe: 9, reps: 10 });
   assert.equal(r.accion, 'bajar_reps'); assert.equal(r.repsNuevas, 8); assert.equal(r.kgNuevos, 20);
 });
-t('RPE > 8 no baja por debajo del mínimo', () => {
-  assert.equal(d({ rpe: 10, reps: 8 }).repsNuevas, 8);
+t('RPE > 8 con reps en el mínimo baja la carga un paso y vuelve al máximo', () => {
+  const r = d({ rpe: 10, reps: 8 });
+  assert.equal(r.accion, 'bajar_carga'); assert.equal(r.kgNuevos, 17.5); assert.equal(r.repsNuevas, 12);
+});
+t('RPE > 8 en el mínimo sin carga registrada no propone cambio automático', () => {
+  const r = d({ rpe: 9, reps: 8, kg: null });
+  assert.equal(r.accion, 'sin_datos'); assert.equal(r.kgNuevos, null);
+});
+t('RPE > 8 en el mínimo no baja la carga a cero ni la deja igual', () => {
+  const r = d({ rpe: 9, reps: 8, kg: 2.5 });
+  assert.equal(r.accion, 'sin_cambio'); assert.equal(r.kgNuevos, 2.5);
+});
+t('RPE > 8 con reps por encima del mínimo solo baja repeticiones', () => {
+  const r = d({ rpe: 9, reps: 9 });
+  assert.equal(r.accion, 'bajar_reps'); assert.equal(r.repsNuevas, 8); assert.equal(r.kgNuevos, 20);
 });
 t('Subir repeticiones que superan el tope sube carga y vuelve al mínimo', () => {
   const r = d({ rpe: 6, reps: 11 });
