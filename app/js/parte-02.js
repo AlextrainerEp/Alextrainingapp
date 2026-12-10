@@ -1831,14 +1831,6 @@ const isoLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-
 async function tabCalendario(clienteId,puedeMover,host="#tab"){
   $(host).innerHTML='<div id="cal" class="an-panel cal-wrap"></div>';
   const ses=await db("GET","sesiones",`?cliente_id=eq.${clienteId}&select=*`);
-  // Microciclo actual del entrenado: semanas-entreno hasta hoy (+ ajuste manual) y duración del bloque
-  let microTxt="";
-  try{
-    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_bloque,microciclos_ajuste`))[0]||{};
-    const hoyIso=isoLocal(new Date());
-    const n=ATLProgresion.contarMicrociclos(ses.filter(s=>{const f=ATLProgresion.fechaIso(s.fecha);return f&&f<=hoyIso})).microciclos;
-    if(n) microTxt=`<p class="micro-estado"><b>Microciclo ${n+(at.microciclos_ajuste||0)}${at.microciclos_bloque?` de ${at.microciclos_bloque}`:""}</b></p>`;
-  }catch(e){}
   const hoy=new Date(), hoyIso=isoLocal(hoy);
   // Se abre en el mes de la próxima sesión con fecha (o la última si ya pasaron todas)
   const conFecha=ses.map(s=>({s,d:parseFecha(s.fecha)})).filter(x=>x.d).sort((a,b)=>a.d-b.d);
@@ -1932,7 +1924,7 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
     });
     delMes.sort((a,b)=>a.d-b.d);
     $("#cal").innerHTML=`
-      ${microTxt}<div class="cal-head"><button class="sec" id="calPrev">‹</button><b>${MESES_CAL[mes.getMonth()]} ${mes.getFullYear()}</b><button class="sec" id="calNext">›</button></div>
+      <div class="cal-head"><button class="sec" id="calPrev">‹</button><b>${MESES_CAL[mes.getMonth()]} ${mes.getFullYear()}</b><button class="sec" id="calNext">›</button></div>
       <div class="cal-grid">${DIAS_SEM.map(d=>`<div class="cal-dh">${d}</div>`).join("")}
         ${celdas.map(d=>{
           if(!d) return `<div class="cal-d vacio"></div>`;
@@ -1972,14 +1964,17 @@ function listaConMicro(items,pintarFila){
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
-  // Microciclo del entrenado (vista de entrenamientos): semanas de entrenamiento hasta hoy + ajuste, y duración del bloque
-  let microTxt="";
+  // Microciclo de cada sesión de fuerza: se cuenta en orden de fecha (un entrenamiento repetido abre microciclo nuevo)
+  let ajusteMicro=0;
+  const microPorId=new Map();
   try{
-    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_bloque,microciclos_ajuste`))[0]||{};
-    const hoyIsoM=isoLocal(new Date());
-    const n=ATLProgresion.contarMicrociclos(todas.filter(s=>{const f=ATLProgresion.fechaIso(s.fecha);return f&&f<=hoyIsoM})).microciclos;
-    if(n) microTxt=`<p class="micro-estado"><b>Microciclo ${n+(at.microciclos_ajuste||0)}${at.microciclos_bloque?` de ${at.microciclos_bloque}`:""}</b></p>`;
+    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_ajuste`))[0]||{};
+    ajusteMicro=at.microciclos_ajuste||0;
   }catch(e){}
+  {
+    const orden=todas.map(s=>({s,iso:ATLProgresion.fechaIso(s.fecha)})).filter(x=>x.iso).sort((a,b)=>a.iso.localeCompare(b.iso));
+    orden.forEach((x,i)=>microPorId.set(x.s.id, ATLProgresion.contarMicrociclos(orden.slice(0,i+1).map(y=>y.s)).microciclos));
+  }
   let zonasRes=[];
   if(admin){try{const [pf]=await db("GET","perfiles",`?id=eq.${clienteId}&select=modulos`);RES_ACTIVA=modulosDe(pf).includes("resistencia")}catch(e){RES_ACTIVA=false}}
   if(resis.length){try{zonasRes=await db("GET","zonas",`?atleta_id=eq.${resis[0].atleta_id}&select=*`)}catch(e){}}
@@ -2166,13 +2161,13 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         <button class="cal-mini-ver" data-calver>📅 <b>${+ad} ${MESES_CAL[+am-1]}</b><span>Ver calendario ▼</span></button>
         <button class="sec" data-diasig title="Entreno siguiente" aria-label="Entreno siguiente">›</button>
       </div>`:`<div class="cal-wrap card">
-        ${microTxt}<div class="cal-head"><button class="sec" data-prev>‹</button><b>${MESES_CAL[mo]} ${y}</b><button class="sec" data-next>›</button></div>
+        <div class="cal-head"><button class="sec" data-prev>‹</button><b>${MESES_CAL[mo]} ${y}</b><button class="sec" data-next>›</button></div>
         <div class="cal-grid">${DIAS_SEM.map(d=>`<div class="cal-dh">${d}</div>`).join("")}${celdas.join("")}</div>
         ${resLeyenda(resis)}
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
-      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
+      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):(microPorId.has(s.id)?`<p class="micro-cab">Microciclo ${microPorId.get(s.id)+ajusteMicro}</p>`:"")+tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
     if(cont.querySelector("[data-prev]")){
