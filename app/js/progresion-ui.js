@@ -69,6 +69,12 @@
     el.innerHTML = `<div class="prog">
       <p class="muted">Propuesta de progresión según lo que ha hecho ${esc2(nombre || 'el entrenado')}. Se aplica a sus sesiones pendientes; el entrenado no tiene que hacer nada.</p>
       <p><b id="pg-ciclo">Microciclos vividos: —</b></p>
+      <div class="card" id="pg-bloque">
+        <label>Microciclos del bloque <input id="pg-bloque-n" type="number" min="1" step="1"></label>
+        <label>Ajuste manual del contador <input id="pg-bloque-aj" type="number" step="1" value="0"></label>
+        <button class="sec" id="pg-bloque-g">Guardar bloque</button>
+        <p class="muted" id="pg-bloque-msg"></p>
+      </div>
       <div class="card">
         <label>Paso de carga por defecto (kg)
           <input id="pg-paso" type="number" step="0.5" min="0.5" value="${pasoDefecto}"></label>
@@ -81,6 +87,30 @@
     const hoy = ATLCarga.fecha.hoyISO();
     // Microciclos ya vividos por este entrenado (sesiones hasta hoy): solo informativo: la progresión no cambia por microciclo
     const ciclo = ATLProgresion.contarMicrociclos(ses.filter(x => String(x.fecha) <= hoy)).microciclos || null;
+    // Duración del bloque y ajuste manual del contador (columnas de atletas; ver sql/2026-12-microciclos-bloque.sql)
+    let bloque = null;
+    try {
+      const fila = (await db('GET', 'atletas', `?id=eq.${clienteId}&select=microciclos_bloque,microciclos_ajuste`))[0] || {};
+      bloque = { n: fila.microciclos_bloque ?? null, aj: fila.microciclos_ajuste ?? 0 };
+      el.querySelector('#pg-bloque-n').value = bloque.n ?? '';
+      el.querySelector('#pg-bloque-aj').value = bloque.aj;
+    } catch (e) {
+      el.querySelector('#pg-bloque-msg').textContent = 'No se puede leer el bloque: ejecuta sql/2026-12-microciclos-bloque.sql en Supabase.';
+      el.querySelector('#pg-bloque-g').disabled = true;
+    }
+    el.querySelector('#pg-bloque-g').onclick = async () => {
+      const n = parseInt(el.querySelector('#pg-bloque-n').value, 10) || null;
+      const aj = parseInt(el.querySelector('#pg-bloque-aj').value, 10) || 0;
+      const msg = el.querySelector('#pg-bloque-msg');
+      try {
+        await db('PATCH', 'atletas', `?id=eq.${clienteId}`, { microciclos_bloque: n, microciclos_ajuste: aj }, 'return=minimal');
+        bloque = { n, aj };
+        msg.textContent = 'Bloque guardado.';
+        pintar();
+      } catch (e) {
+        msg.textContent = `No se pudo guardar: ${e.message || e}`;
+      }
+    };
     const lista = el.querySelector('#pg-lista');
     const nombres = ejerciciosDelCliente(ses, hoy);
     if (!nombres.length) { lista.innerHTML = '<p class="muted">Todavía no hay ejercicios planificados ni realizados.</p>'; return; }
@@ -93,7 +123,11 @@
 
     const pintar = () => {
       const desc = el.querySelector('#pg-desc').checked;
-      el.querySelector('#pg-ciclo').textContent = ciclo ? `Microciclos vividos: ${ciclo}` : 'Microciclos vividos: ninguno con fecha hasta hoy';
+      const actual = ciclo ? ciclo + (bloque ? bloque.aj : 0) : null;
+      const txtCiclo = actual === null ? 'Microciclo actual: ninguno con fecha hasta hoy'
+        : bloque && bloque.n ? `Microciclo ${actual} de ${bloque.n}${actual > bloque.n ? ' · bloque terminado: revisa la planificación' : ''}`
+        : `Microciclo ${actual} (sin duración de bloque)`;
+      el.querySelector('#pg-ciclo').textContent = txtCiclo;
       lista.innerHTML = nombres.map((n, i) => {
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
