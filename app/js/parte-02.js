@@ -1964,7 +1964,7 @@ function listaConMicro(items,pintarFila){
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
-  // Microciclo de cada sesión de fuerza: se cuenta en orden de fecha (un entrenamiento repetido abre microciclo nuevo)
+  // Microciclo de cada sesión de fuerza hecha: en orden de marcado (un entrenamiento repetido abre microciclo nuevo)
   let ajusteMicro=0;
   const microPorId=new Map();
   try{
@@ -1972,8 +1972,8 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     ajusteMicro=at.microciclos_ajuste||0;
   }catch(e){}
   {
-    const orden=todas.map(s=>({s,iso:ATLProgresion.fechaIso(s.fecha)})).filter(x=>x.iso).sort((a,b)=>a.iso.localeCompare(b.iso));
-    orden.forEach((x,i)=>microPorId.set(x.s.id, ATLProgresion.contarMicrociclos(orden.slice(0,i+1).map(y=>y.s)).microciclos));
+    const hechas=todas.filter(s=>s.hecha_at).sort((a,b)=>String(a.hecha_at).localeCompare(String(b.hecha_at)));
+    hechas.forEach((s,i)=>microPorId.set(s.id, ATLProgresion.contarMicrociclos(hechas.slice(0,i+1)).microciclos));
   }
   let zonasRes=[];
   if(admin){try{const [pf]=await db("GET","perfiles",`?id=eq.${clienteId}&select=modulos`);RES_ACTIVA=modulosDe(pf).includes("resistencia")}catch(e){RES_ACTIVA=false}}

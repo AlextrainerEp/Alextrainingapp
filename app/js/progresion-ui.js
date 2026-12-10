@@ -83,7 +83,7 @@
       </div>
       <div id="pg-lista"><p class="muted">Cargando…</p></div></div>`;
 
-    const ses = await db('GET', 'sesiones', `?cliente_id=eq.${clienteId}&select=id,fecha,titulo,bloques,registro,microciclo&order=fecha.desc`).catch(() => []);
+    const ses = await db('GET', 'sesiones', `?cliente_id=eq.${clienteId}&select=id,fecha,titulo,bloques,registro,microciclo,hecha_at&order=fecha.desc`).catch(() => []);
     const hoy = ATLCarga.fecha.hoyISO();
     // Microciclos ya vividos por este entrenado (sesiones hasta hoy): solo informativo: la progresión no cambia por microciclo
     const ciclo = ATLProgresion.contarMicrociclos(ses.filter(x => ATLProgresion.fechaIso(x.fecha) && ATLProgresion.fechaIso(x.fecha) <= hoy)).microciclos || null;

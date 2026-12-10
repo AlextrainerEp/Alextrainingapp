@@ -178,11 +178,11 @@
   }
 
   /**
-   * Microciclos de un entrenado: cada entrenamiento del plan se hace una vez por microciclo.
+   * Microciclos de un entrenado: cada entrenamiento del plan se hace una vez por microciclo (en el orden en que se marcan hechas).
    * Se recorren las sesiones en orden de fecha y se agrupan: un microciclo termina cuando aparece
    * un entrenamiento que ya estaba en él (ese repetido abre el siguiente).
    * Devuelve cuántos microciclos hay hasta la última sesión.
-   * sesiones: [{fecha, titulo}]
+   * sesiones: [{hecha_at, titulo}]
    */
   /** Fecha de sesión a «AAAA-MM-DD». Acepta ISO o «DD/MM/AAAA» (formato al mover una sesión). null si no se entiende. */
   function fechaIso(f) {
@@ -194,10 +194,10 @@
   }
 
   function contarMicrociclos(sesiones) {
+    // Solo cuentan las sesiones hechas, en el orden en que se marcaron como hechas.
     const orden = (sesiones || [])
-      .map(s => ({ ...s, iso: fechaIso(s && s.fecha) }))
-      .filter(s => s.iso)
-      .sort((a, b) => a.iso.localeCompare(b.iso));
+      .filter(s => s && s.hecha_at)
+      .sort((a, b) => String(a.hecha_at).localeCompare(String(b.hecha_at)));
     const norm = t => String(t ?? '').trim().toLowerCase();
     let microciclos = 0, actual = null;
     for (const s of orden) {

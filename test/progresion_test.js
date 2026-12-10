@@ -152,13 +152,13 @@ t('avanzado: aplica las reglas de RPE y muestra el objetivo del ciclo', () => {
   r = P.proponer({ ...base, rpe: 9, reps: 9 });
   assert.equal(r.accion, 'bajar_reps'); assert.equal(r.repsNuevas, 8);
 });
-t('microciclos: cada entrenamiento una vez; un repetido abre microciclo nuevo', () => {
-  const sem1 = [{ fecha: '2026-11-03', titulo: 'Día 1' }, { fecha: '2026-11-05', titulo: 'Día 2' }, { fecha: '2026-11-07', titulo: 'Día 3' }];
-  assert.equal(P.contarMicrociclos(sem1).microciclos, 1);
-  const sem2 = [...sem1, { fecha: '2026-11-10', titulo: 'Día 1' }, { fecha: '2026-11-12', titulo: 'Día 2' }];
-  assert.equal(P.contarMicrociclos(sem2).microciclos, 2);
+t('microciclos: se cuentan solo las hechas, en orden de marcado; un repetido abre microciclo nuevo', () => {
+  const h = (titulo, hecha_at) => ({ titulo, hecha_at });
+  // Semana 1: A y B. Semana 2: solo A. Semana 3: B primero y luego A.
+  const s = [h('A', '2026-11-02T10:00Z'), h('B', '2026-11-04T10:00Z'), h('A', '2026-11-09T10:00Z'), h('B', '2026-11-16T10:00Z'), h('A', '2026-11-18T10:00Z')];
+  assert.equal(P.contarMicrociclos(s).microciclos, 3);
+  assert.equal(P.contarMicrociclos([{ titulo: 'A', hecha_at: null }, { titulo: 'A' }]).microciclos, 0);
   assert.equal(P.contarMicrociclos([]).microciclos, 0);
-  assert.equal(P.contarMicrociclos([{ fecha: '2026-11-03', titulo: 'Día 1' }, { fecha: '2026-11-03', titulo: 'Día 1' }]).microciclos, 2);
 });
 t('avanzado sin objetivo de planificación no muestra objetivo; principiante ignora el nivel', () => {
   const r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true });
