@@ -144,4 +144,18 @@ t('esquema: bloqueo y descarga anulan la propuesta', () => {
   assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, descarga: true }).accion, 'descarga');
 });
 
+t('avanzado: ajusta la carga según RPE real frente al objetivo', () => {
+  const base = { prog: '8-10-12', rep: '10', kg: 40, reps: 10, avanzado: true, rpeObjetivo: 7 };
+  let r = P.proponer({ ...base, rpe: 8 });
+  assert.equal(r.accion, 'bajar_carga'); assert.equal(r.kgNuevos, 37.5);
+  r = P.proponer({ ...base, rpe: 6 });
+  assert.equal(r.accion, 'subir_carga'); assert.equal(r.kgNuevos, 42.5);
+  r = P.proponer({ ...base, rpe: 7.5 });
+  assert.equal(r.accion, 'mantener'); assert.equal(r.kgNuevos, 40);
+});
+t('avanzado sin RPE objetivo cae al esquema; principiante ignora el RPE', () => {
+  assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true }).accion, 'subir_reps');
+  assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: false, rpeObjetivo: 7 }).accion, 'subir_reps');
+});
+
 console.log(`\n${ok} pruebas correctas`);

@@ -178,14 +178,40 @@
   }
 
   /**
+   * Ajuste por RPE/RIR para atletas avanzados (método BCP, «Progresión en base a la valoración subjetiva del esfuerzo»):
+   * compara el RPE real con el objetivo de la sesión y ajusta la carga en cada sesión.
+   * Lectura aplicada: diferencia ≥ 1 punto por encima → baja un paso; ≥ 1 por debajo → sube un paso; si no, se mantiene.
+   * o: {rpeReal, rpeObjetivo, kg, paso, repsPrescritas}
+   */
+  function decidirRPE(o) {
+    const { rpeReal = null, rpeObjetivo = null, kg = null, paso = 2.5, repsPrescritas = null } = o || {};
+    const base = { accion: 'sin_cambio', repsNuevas: repsPrescritas, kgNuevos: kg, motivo: '' };
+    if (rpeReal === null || rpeObjetivo === null) return { ...base, accion: 'sin_datos', motivo: 'Faltan el RPE real o el RPE/RIR objetivo de la sesión' };
+    if (kg === null) return { ...base, accion: 'sin_datos', motivo: 'Sin carga registrada: no se puede ajustar por RPE' };
+    const diff = rpeReal - rpeObjetivo;
+    if (diff >= 1) {
+      const nueva = redondeo(kg - paso, paso);
+      if (nueva <= 0) return { ...base, accion: 'sin_datos', motivo: 'Carga inferior no válida: revisa a mano' };
+      return { accion: 'bajar_carga', repsNuevas: repsPrescritas, kgNuevos: nueva, motivo: `RPE ${rpeReal} por encima del objetivo ${rpeObjetivo}: baja la carga un paso` };
+    }
+    if (diff <= -1) return { accion: 'subir_carga', repsNuevas: repsPrescritas, kgNuevos: redondeo(kg + paso, paso), motivo: `RPE ${rpeReal} por debajo del objetivo ${rpeObjetivo}: sube la carga un paso` };
+    return { ...base, accion: 'mantener', motivo: `RPE ${rpeReal} en el objetivo ${rpeObjetivo}: misma carga` };
+  }
+
+  /**
    * Propuesta para la próxima aparición de un ejercicio de parte principal.
-   * Si la columna «Progresión» trae un esquema (8-10-12…), manda el esquema; si no, el motor de RPE.
-   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo}
+   * Orden: bloqueo, descarga; atleta avanzado con RPE/RIR objetivo → ajuste por RPE;
+   * si la columna «Progresión» trae un esquema (8-10-12…) → esquema; si no, el motor de RPE de siempre.
+   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo, avanzado, rpeObjetivo}
    */
   function proponer(o) {
-    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null } = o || {};
+    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null, avanzado = false, rpeObjetivo = null } = o || {};
     if (bloqueo) return { accion: 'bloqueado', repsNuevas: reps, kgNuevos: kg, motivo: `Sin progresar: ${bloqueo}` };
     if (descarga) return { accion: 'descarga', repsNuevas: reps, kgNuevos: kg, motivo: 'Semana de descarga: se mantiene el plan' };
+    if (avanzado && rpeObjetivo !== null) {
+      const rango = rangoReps(rep);
+      return decidirRPE({ rpeReal: rpe, rpeObjetivo, kg, paso, repsPrescritas: rango ? rango.min : null });
+    }
     const lista = esquemaReps(prog);
     if (lista) {
       const rango = rangoReps(rep);
@@ -194,7 +220,7 @@
     return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, proponer, ultimaVez, esPrincipal };
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, decidirRPE, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);

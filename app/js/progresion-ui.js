@@ -65,6 +65,7 @@
     // Estado por ejercicio (sobrevive a los repintados de la lista)
     const bloqueos = {};   // nombre → 'dolor' | 'mareo' | undefined
     const pasos = {};      // nombre → paso de carga en kg
+    const niveles = {};    // nombre → 'avanzado' (ajuste por RPE/RIR); por defecto, principiante
     el.innerHTML = `<div class="prog">
       <p class="muted">Propuesta de progresión según lo que ha hecho ${esc2(nombre || 'el entrenado')}. Se aplica a sus sesiones pendientes; el entrenado no tiene que hacer nada.</p>
       <div class="card">
@@ -96,7 +97,9 @@
         const rpe = u ? u.rpe : null;
         const reps = u ? u.reps : null;
         const pasoE = pasoDe(n);
-        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n) });
+        const avanzado = niveles[n] === 'avanzado';
+        const rpeObjetivo = ATLProgresion.esfuerzoRPE({ rpe: plan.rpe, rir: plan.rir });
+        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n), avanzado, rpeObjetivo });
         const ultima = u ? `${esc2(u.fecha)}: ${u.reps ?? '—'} reps · ${fmtKg(u.kg)} · RPE ${u.rpe ?? '—'}` : 'Sin datos todavía';
         const cambia = ['subir_reps', 'subir_carga', 'bajar_reps', 'bajar_carga'].includes(d.accion);
         return `<div class="card prog-ej" data-i="${i}">
@@ -109,6 +112,11 @@
                 <option value=""${!bloqueos[n] ? ' selected' : ''}>Sin bloqueo</option>
                 <option value="dolor"${bloqueos[n] === 'dolor' ? ' selected' : ''}>Dolor: no progresar</option>
                 <option value="mareo"${bloqueos[n] === 'mareo' ? ' selected' : ''}>Mareo o desvanecimiento: no progresar</option>
+              </select></label>
+            <label>Nivel
+              <select data-nivel="${i}">
+                <option value=""${!avanzado ? ' selected' : ''}>Principiante: por esquema</option>
+                <option value="avanzado"${avanzado ? ' selected' : ''}>Avanzado: ajusta por RPE/RIR</option>
               </select></label>
             <label>Paso (kg)
               <input type="number" min="0.5" step="0.5" value="${pasoE}" data-paso="${i}"></label>
@@ -148,11 +156,16 @@
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
         const desc = el.querySelector('#pg-desc').checked;
-        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n) });
+        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n), avanzado: niveles[n] === 'avanzado', rpeObjetivo: ATLProgresion.esfuerzoRPE({ rpe: plan.rpe, rir: plan.rir }) });
         guardar(n, dd.repsNuevas, dd.kgNuevos, b, card.querySelector(`[data-est="${i}"]`));
       });
       lista.querySelectorAll('[data-bloq]').forEach(s => s.onchange = () => {
         bloqueos[nombres[+s.dataset.bloq]] = s.value || undefined;
+        pintar();
+      });
+      lista.querySelectorAll('[data-nivel]').forEach(s => s.onchange = () => {
+        const n = nombres[+s.dataset.nivel];
+        if (s.value) niveles[n] = s.value; else delete niveles[n];
         pintar();
       });
       lista.querySelectorAll('[data-paso]').forEach(s => s.onchange = () => {
