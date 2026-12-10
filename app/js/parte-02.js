@@ -1972,6 +1972,14 @@ function listaConMicro(items,pintarFila){
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
+  // Microciclo del entrenado (vista de entrenamientos): semanas de entrenamiento hasta hoy + ajuste, y duración del bloque
+  let microTxt="";
+  try{
+    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_bloque,microciclos_ajuste`))[0]||{};
+    const hoyIsoM=isoLocal(new Date());
+    const n=ATLProgresion.contarMicrociclos(todas.filter(s=>{const f=ATLProgresion.fechaIso(s.fecha);return f&&f<=hoyIsoM})).microciclos;
+    if(n) microTxt=`<p class="micro-estado"><b>Microciclo ${n+(at.microciclos_ajuste||0)}${at.microciclos_bloque?` de ${at.microciclos_bloque}`:""}</b></p>`;
+  }catch(e){}
   let zonasRes=[];
   if(admin){try{const [pf]=await db("GET","perfiles",`?id=eq.${clienteId}&select=modulos`);RES_ACTIVA=modulosDe(pf).includes("resistencia")}catch(e){RES_ACTIVA=false}}
   if(resis.length){try{zonasRes=await db("GET","zonas",`?atleta_id=eq.${resis[0].atleta_id}&select=*`)}catch(e){}}
@@ -2158,7 +2166,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         <button class="cal-mini-ver" data-calver>📅 <b>${+ad} ${MESES_CAL[+am-1]}</b><span>Ver calendario ▼</span></button>
         <button class="sec" data-diasig title="Entreno siguiente" aria-label="Entreno siguiente">›</button>
       </div>`:`<div class="cal-wrap card">
-        <div class="cal-head"><button class="sec" data-prev>‹</button><b>${MESES_CAL[mo]} ${y}</b><button class="sec" data-next>›</button></div>
+        ${microTxt}<div class="cal-head"><button class="sec" data-prev>‹</button><b>${MESES_CAL[mo]} ${y}</b><button class="sec" data-next>›</button></div>
         <div class="cal-grid">${DIAS_SEM.map(d=>`<div class="cal-dh">${d}</div>`).join("")}${celdas.join("")}</div>
         ${resLeyenda(resis)}
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
