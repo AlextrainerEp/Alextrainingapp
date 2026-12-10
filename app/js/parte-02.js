@@ -1831,6 +1831,14 @@ const isoLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-
 async function tabCalendario(clienteId,puedeMover,host="#tab"){
   $(host).innerHTML='<div id="cal" class="an-panel cal-wrap"></div>';
   const ses=await db("GET","sesiones",`?cliente_id=eq.${clienteId}&select=*`);
+  // Microciclo actual del entrenado: semanas-entreno hasta hoy (+ ajuste manual) y duración del bloque
+  let microTxt="";
+  try{
+    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_bloque,microciclos_ajuste`))[0]||{};
+    const hoyIso=isoLocal(new Date());
+    const n=ATLProgresion.contarMicrociclos(ses.filter(s=>{const f=ATLProgresion.fechaIso(s.fecha);return f&&f<=hoyIso})).microciclos;
+    if(n) microTxt=`<p class="micro-estado"><b>Microciclo ${n+(at.microciclos_ajuste||0)}${at.microciclos_bloque?` de ${at.microciclos_bloque}`:""}</b></p>`;
+  }catch(e){}
   const hoy=new Date(), hoyIso=isoLocal(hoy);
   // Se abre en el mes de la próxima sesión con fecha (o la última si ya pasaron todas)
   const conFecha=ses.map(s=>({s,d:parseFecha(s.fecha)})).filter(x=>x.d).sort((a,b)=>a.d-b.d);
@@ -1924,7 +1932,7 @@ async function tabCalendario(clienteId,puedeMover,host="#tab"){
     });
     delMes.sort((a,b)=>a.d-b.d);
     $("#cal").innerHTML=`
-      <div class="cal-head"><button class="sec" id="calPrev">‹</button><b>${MESES_CAL[mes.getMonth()]} ${mes.getFullYear()}</b><button class="sec" id="calNext">›</button></div>
+      ${microTxt}<div class="cal-head"><button class="sec" id="calPrev">‹</button><b>${MESES_CAL[mes.getMonth()]} ${mes.getFullYear()}</b><button class="sec" id="calNext">›</button></div>
       <div class="cal-grid">${DIAS_SEM.map(d=>`<div class="cal-dh">${d}</div>`).join("")}
         ${celdas.map(d=>{
           if(!d) return `<div class="cal-d vacio"></div>`;

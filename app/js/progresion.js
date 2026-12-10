@@ -184,10 +184,20 @@
    * Devuelve cuántos microciclos hay hasta la última sesión.
    * sesiones: [{fecha, titulo}]
    */
+  /** Fecha de sesión a «AAAA-MM-DD». Acepta ISO o «DD/MM/AAAA» (formato al mover una sesión). null si no se entiende. */
+  function fechaIso(f) {
+    const t = String(f ?? '').trim();
+    let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+  }
+
   function contarMicrociclos(sesiones) {
-    const orden = [...(sesiones || [])]
-      .filter(s => s && s.fecha)
-      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const orden = (sesiones || [])
+      .map(s => ({ ...s, iso: fechaIso(s && s.fecha) }))
+      .filter(s => s.iso)
+      .sort((a, b) => a.iso.localeCompare(b.iso));
     const norm = t => String(t ?? '').trim().toLowerCase();
     let microciclos = 0, actual = null;
     for (const s of orden) {
@@ -223,7 +233,7 @@
     return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, proponer, ultimaVez, esPrincipal };
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, fechaIso, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);
