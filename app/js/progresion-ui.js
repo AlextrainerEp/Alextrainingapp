@@ -68,6 +68,7 @@
     const niveles = {};    // nombre → 'avanzado' (ajuste por RPE/RIR); por defecto, principiante
     el.innerHTML = `<div class="prog">
       <p class="muted">Propuesta de progresión según lo que ha hecho ${esc2(nombre || 'el entrenado')}. Se aplica a sus sesiones pendientes; el entrenado no tiene que hacer nada.</p>
+      <p><b id="pg-ciclo">Microciclos vividos: —</b></p>
       <div class="card">
         <label>Paso de carga por defecto (kg)
           <input id="pg-paso" type="number" step="0.5" min="0.5" value="${pasoDefecto}"></label>
@@ -76,8 +77,10 @@
       </div>
       <div id="pg-lista"><p class="muted">Cargando…</p></div></div>`;
 
-    const ses = await db('GET', 'sesiones', `?cliente_id=eq.${clienteId}&select=id,fecha,titulo,bloques,registro&order=fecha.desc`).catch(() => []);
+    const ses = await db('GET', 'sesiones', `?cliente_id=eq.${clienteId}&select=id,fecha,titulo,bloques,registro,microciclo&order=fecha.desc`).catch(() => []);
     const hoy = ATLCarga.fecha.hoyISO();
+    // Microciclos ya vividos por este entrenado (sesiones hasta hoy): marca el ciclo de progresión
+    const ciclo = ATLProgresion.contarMicrociclos(ses.filter(x => String(x.fecha) <= hoy)).microciclos || null;
     const lista = el.querySelector('#pg-lista');
     const nombres = ejerciciosDelCliente(ses, hoy);
     if (!nombres.length) { lista.innerHTML = '<p class="muted">Todavía no hay ejercicios planificados ni realizados.</p>'; return; }
@@ -90,6 +93,7 @@
 
     const pintar = () => {
       const desc = el.querySelector('#pg-desc').checked;
+      el.querySelector('#pg-ciclo').textContent = ciclo ? `Microciclos vividos: ${ciclo} (ciclo ${ciclo} de progresión)` : 'Microciclos vividos: ninguno con fecha hasta hoy';
       lista.innerHTML = nombres.map((n, i) => {
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
@@ -98,8 +102,7 @@
         const reps = u ? u.reps : null;
         const pasoE = pasoDe(n);
         const avanzado = niveles[n] === 'avanzado';
-        const rpeObjetivo = ATLProgresion.esfuerzoRPE({ rpe: plan.rpe, rir: plan.rir });
-        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n), avanzado, rpeObjetivo });
+        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n), avanzado, ciclo });
         const ultima = u ? `${esc2(u.fecha)}: ${u.reps ?? '—'} reps · ${fmtKg(u.kg)} · RPE ${u.rpe ?? '—'}` : 'Sin datos todavía';
         const cambia = ['subir_reps', 'subir_carga', 'bajar_reps', 'bajar_carga'].includes(d.accion);
         return `<div class="card prog-ej" data-i="${i}">
@@ -156,7 +159,7 @@
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
         const desc = el.querySelector('#pg-desc').checked;
-        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n), avanzado: niveles[n] === 'avanzado', rpeObjetivo: ATLProgresion.esfuerzoRPE({ rpe: plan.rpe, rir: plan.rir }) });
+        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n), avanzado: niveles[n] === 'avanzado', ciclo });
         guardar(n, dd.repsNuevas, dd.kgNuevos, b, card.querySelector(`[data-est="${i}"]`));
       });
       lista.querySelectorAll('[data-bloq]').forEach(s => s.onchange = () => {

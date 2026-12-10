@@ -178,41 +178,50 @@
   }
 
   /**
-   * Ajuste por RPE/RIR para atletas avanzados (método BCP, «Progresión en base a la valoración subjetiva del esfuerzo»):
-   * compara el RPE real con el objetivo de la sesión y ajusta la carga en cada sesión.
-   * Lectura aplicada: diferencia ≥ 1 punto por encima → baja un paso; ≥ 1 por debajo → sube un paso; si no, se mantiene.
-   * o: {rpeReal, rpeObjetivo, kg, paso, repsPrescritas}
+   * Microciclos de un entrenado: cada cambio de la etiqueta «Microciclo» entre sesiones (en orden de fecha)
+   * abre un microciclo nuevo. Devuelve el número de microciclos y la etiqueta del último.
+   * sesiones: [{fecha, microciclo}]
    */
-  function decidirRPE(o) {
-    const { rpeReal = null, rpeObjetivo = null, kg = null, paso = 2.5, repsPrescritas = null } = o || {};
-    const base = { accion: 'sin_cambio', repsNuevas: repsPrescritas, kgNuevos: kg, motivo: '' };
-    if (rpeReal === null || rpeObjetivo === null) return { ...base, accion: 'sin_datos', motivo: 'Faltan el RPE real o el RPE/RIR objetivo de la sesión' };
-    if (kg === null) return { ...base, accion: 'sin_datos', motivo: 'Sin carga registrada: no se puede ajustar por RPE' };
-    const diff = rpeReal - rpeObjetivo;
-    if (diff >= 1) {
-      const nueva = redondeo(kg - paso, paso);
-      if (nueva <= 0) return { ...base, accion: 'sin_datos', motivo: 'Carga inferior no válida: revisa a mano' };
-      return { accion: 'bajar_carga', repsNuevas: repsPrescritas, kgNuevos: nueva, motivo: `RPE ${rpeReal} por encima del objetivo ${rpeObjetivo}: baja la carga un paso` };
+  function contarMicrociclos(sesiones) {
+    const orden = [...(sesiones || [])]
+      .filter(s => s && String(s.microciclo ?? '').trim() !== '')
+      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    let total = 0, previo = null;
+    for (const s of orden) {
+      const etiqueta = String(s.microciclo).replace(/^\s*microciclo\s*/i, '').trim();
+      if (etiqueta !== previo) { total++; previo = etiqueta; }
     }
-    if (diff <= -1) return { accion: 'subir_carga', repsNuevas: repsPrescritas, kgNuevos: redondeo(kg + paso, paso), motivo: `RPE ${rpeReal} por debajo del objetivo ${rpeObjetivo}: sube la carga un paso` };
-    return { ...base, accion: 'mantener', motivo: `RPE ${rpeReal} en el objetivo ${rpeObjetivo}: misma carga` };
+    return { microciclos: total, etiquetaActual: previo };
+  }
+
+  /**
+   * Objetivo de esfuerzo por ciclo (método BCP, reglas de progresión por RPE/RIR):
+   * ciclo 1 → RIR 4 (RPE 6); ciclo 2 → RIR 3 (RPE 7); ciclo 3 → RIR 2 (RPE 8). Después de 3 se mantiene RPE 8.
+   */
+  function objetivoPorCiclo(ciclo) {
+    if (!ciclo || ciclo < 1) return null;
+    const rir = { 1: 4, 2: 3, 3: 2 }[Math.min(ciclo, 3)];
+    return { rir, rpe: 10 - rir, ciclo };
   }
 
   /**
    * Propuesta para la próxima aparición de un ejercicio de parte principal.
-   * Orden: bloqueo, descarga; atleta avanzado con RPE/RIR objetivo → ajuste por RPE;
-   * si la columna «Progresión» trae un esquema (8-10-12…) → esquema; si no, el motor de RPE de siempre.
-   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo, avanzado, rpeObjetivo}
+   * Orden: bloqueo, descarga; atleta avanzado → reglas de RPE (tabla de decidir) con el rango del esquema;
+   * si no es avanzado y hay esquema (8-10-12…) → esquema; si no, reglas de RPE de siempre.
+   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo, avanzado, ciclo}
    */
   function proponer(o) {
-    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null, avanzado = false, rpeObjetivo = null } = o || {};
+    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null, avanzado = false, ciclo = null } = o || {};
     if (bloqueo) return { accion: 'bloqueado', repsNuevas: reps, kgNuevos: kg, motivo: `Sin progresar: ${bloqueo}` };
     if (descarga) return { accion: 'descarga', repsNuevas: reps, kgNuevos: kg, motivo: 'Semana de descarga: se mantiene el plan' };
-    if (avanzado && rpeObjetivo !== null) {
-      const rango = rangoReps(rep);
-      return decidirRPE({ rpeReal: rpe, rpeObjetivo, kg, paso, repsPrescritas: rango ? rango.min : null });
-    }
     const lista = esquemaReps(prog);
+    const objetivo = avanzado ? objetivoPorCiclo(ciclo) : null;
+    const sufijo = objetivo ? ` · Ciclo ${objetivo.ciclo}: RIR ${objetivo.rir} (RPE ${objetivo.rpe})` : '';
+    if (avanzado) {
+      const rango = lista ? { min: Math.min(...lista), max: Math.max(...lista) } : rangoReps(rep);
+      const d = decidir({ rpe, reps: repsRealizadas({ reps }), rango, kg, paso, descarga, bloqueo });
+      return { ...d, motivo: d.motivo + sufijo };
+    }
     if (lista) {
       const rango = rangoReps(rep);
       return decidirEsquema({ lista, reps: repsRealizadas({ reps }), prescritas: rango ? rango.min : null, kg, paso });
@@ -220,7 +229,7 @@
     return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, decidirRPE, proponer, ultimaVez, esPrincipal };
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, objetivoPorCiclo, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);
