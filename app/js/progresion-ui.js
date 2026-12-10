@@ -15,7 +15,7 @@
     const nombres = new Set();
     const pendientes = ses.filter(s => s.fecha >= hoy && !hecho(s));
     const realizadas = ses.filter(s => hecho(s)).slice(0, 4);
-    [...pendientes, ...realizadas].forEach(s => (s.bloques || []).forEach(b => (b.ejercicios || []).forEach(ex => {
+    [...pendientes, ...realizadas].forEach(s => (s.bloques || []).filter(b => ATLProgresion.esPrincipal(b.nombre)).forEach(b => (b.ejercicios || []).forEach(ex => {
       const n = normEj(ex).ej; if (n) nombres.add(n);
     })));
     return [...nombres];
@@ -26,7 +26,7 @@
     const pendientes = ses.filter(s => s.fecha >= hoy && !hecho(s)).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const realizadas = ses.filter(s => hecho(s));
     for (const s of [...pendientes, ...realizadas]) {
-      for (const b of (s.bloques || [])) for (const ex of (b.ejercicios || [])) {
+      for (const b of (s.bloques || []).filter(b => ATLProgresion.esPrincipal(b.nombre))) for (const ex of (b.ejercicios || [])) {
         if (normEj(ex).ej === nombre) return normEj(ex);
       }
     }
@@ -42,7 +42,7 @@
       const bloques = (s.bloques || []).map(b => ({
         ...b,
         ejercicios: (b.ejercicios || []).map(ex => {
-          if (normEj(ex).ej !== nombre) return ex;
+          if (!ATLProgresion.esPrincipal(b.nombre) || normEj(ex).ej !== nombre) return ex;
           tocado = true;
           const nuevo = { ...ex };
           if (reps !== null && reps !== undefined) nuevo.rep = String(reps);

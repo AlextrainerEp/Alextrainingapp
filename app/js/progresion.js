@@ -48,9 +48,12 @@
     return nums.length ? Math.min(...nums) : null;
   }
 
-  /** Carga en kg de un texto de intensidad («20 kg», «10kg · RIR 2»). null si no hay cifra en kg. */
+  /** ¿Es un bloque de parte principal? Solo ahí se progresa (el calentamiento y la movilidad no). */
+  const esPrincipal = nombre => /^\s*parte principal/i.test(String(nombre ?? ''));
+
+  /** Carga en kg de un texto de intensidad («20 kg», «10kg · RIR 2», «17,5+17,5kg» por mano). null si no hay cifra en kg. */
   function kgDeInt(int) {
-    const m = String(int ?? '').match(/(\d+(?:[.,]\d+)?)\s*kg/i);
+    const m = String(int ?? '').match(/(\d+(?:[.,]\d+)?)(?:\s*\+\s*\d+(?:[.,]\d+)?)?\s*kg/i);
     return m ? parseFloat(m[1].replace(',', '.')) : null;
   }
 
@@ -58,7 +61,11 @@
   function ajustarInt(int, kg) {
     if (kg === null || kg === undefined) return int ?? '';
     const txt = String(int ?? '');
-    if (/\d+(?:[.,]\d+)?\s*kg/i.test(txt)) return txt.replace(/\d+(?:[.,]\d+)?\s*kg/i, `${kg} kg`);
+    const carga = /\d+(?:[.,]\d+)?(\s*\+\s*\d+(?:[.,]\d+)?)?\s*kg/i;
+    if (carga.test(txt)) {
+      // «17,5+17,5kg» (una mancuerna por mano) se reescribe igual para las dos manos
+      return txt.replace(carga, m => (/\+/.test(m) ? `${kg}+${kg} kg` : `${kg} kg`));
+    }
     return txt ? `${kg} kg · ${txt}` : `${kg} kg`;
   }
 
@@ -111,7 +118,7 @@
       const reg = s.registro || {};
       let encontrado = null;
       (s.bloques || []).forEach((b, bi) => (b.ejercicios || []).forEach((ex, ei) => {
-        if (encontrado) return;
+        if (encontrado || !esPrincipal(b.nombre)) return;
         const n = normNombre ? normNombre(ex).ej : ex.ej;
         if (clave(n) !== objetivo) return;
         const r = reg[`${bi}-${ei}`];
@@ -123,7 +130,7 @@
     return null;
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, ultimaVez };
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);

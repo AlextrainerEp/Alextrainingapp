@@ -83,12 +83,36 @@ t('kgDeInt y ajustarInt conservan el resto del texto', () => {
 t('ultimaVez toma la sesión más reciente con registro', () => {
   const norm = e => ({ ej: e.ej });
   const sesiones = [
-    { fecha: '2026-11-30', bloques: [{ ejercicios: [{ ej: 'Sentadilla' }] }], registro: { '0-0': { reps: '8', kg: '20', rpe: '8' } } },
-    { fecha: '2026-11-25', bloques: [{ ejercicios: [{ ej: 'Sentadilla' }] }], registro: { '0-0': { reps: '6', kg: '18', rpe: '9' } } },
-    { fecha: '2026-12-02', bloques: [{ ejercicios: [{ ej: 'Sentadilla' }] }], registro: {} }
+    { fecha: '2026-11-30', bloques: [{ nombre: 'Parte principal', ejercicios: [{ ej: 'Sentadilla' }] }], registro: { '0-0': { reps: '8', kg: '20', rpe: '8' } } },
+    { fecha: '2026-11-25', bloques: [{ nombre: 'Parte principal', ejercicios: [{ ej: 'Sentadilla' }] }], registro: { '0-0': { reps: '6', kg: '18', rpe: '9' } } },
+    { fecha: '2026-12-02', bloques: [{ nombre: 'Parte principal', ejercicios: [{ ej: 'Sentadilla' }] }], registro: {} }
   ];
   const u = P.ultimaVez(sesiones, 'Sentadilla', norm);
   assert.equal(u.fecha, '2026-11-30'); assert.equal(u.reps, 8); assert.equal(u.kg, 20); assert.equal(u.rpe, 8);
+});
+
+t('ultimaVez ignora el calentamiento y la movilidad: solo parte principal', () => {
+  const norm = e => ({ ej: e.ej });
+  const sesiones = [
+    { fecha: '2026-11-30', bloques: [
+      { nombre: 'MOVILIDAD', ejercicios: [{ ej: 'Cat camel' }] },
+      { nombre: 'Parte principal', ejercicios: [{ ej: 'Cat camel' }] }],
+      registro: { '0-0': { reps: '10', rpe: '3' }, '1-0': { reps: '12', rpe: '7' } } }
+  ];
+  const u = P.ultimaVez(sesiones, 'Cat camel', norm);
+  assert.equal(u.reps, 12); assert.equal(u.rpe, 7);
+  assert.equal(P.ultimaVez(sesiones.map(s => ({ ...s, bloques: [s.bloques[0]] })), 'Cat camel', norm), null);
+});
+t('esPrincipal reconoce solo los bloques de parte principal', () => {
+  assert.equal(P.esPrincipal('Parte principal'), true);
+  assert.equal(P.esPrincipal('Parte principal · B'), true);
+  assert.equal(P.esPrincipal('MOVILIDAD'), false);
+  assert.equal(P.esPrincipal('Calentamiento'), false);
+});
+t('kgDeInt y ajustarInt con mancuernas «17,5+17,5kg» (por mano)', () => {
+  assert.equal(P.kgDeInt('17,5+17,5kg'), 17.5);
+  assert.equal(P.ajustarInt('17,5+17,5kg', 20), '20+20 kg');
+  assert.equal(P.ajustarInt('22,5kg', 25), '25 kg');
 });
 
 console.log(`\n${ok} pruebas correctas`);

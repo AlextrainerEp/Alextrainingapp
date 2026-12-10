@@ -470,7 +470,9 @@ function leerPlantilla(ws){
       if(!bloques.size) return;
       const fv=celdaRaw(ws,L.dia+(r0+2));
       const fecha=fv instanceof Date?fechaLocal(fv):(celdaTxt(ws,L.dia+(r0+2))||"Sin fecha");
-      const dia=celdaTxt(ws,L.dia+(r0+1))||"Entrenamiento";
+      // «Día 1» viene escrito; en las bandas siguientes la celda es solo el número de sesión (3, 4…)
+      const diaTxt=celdaTxt(ws,L.dia+(r0+1));
+      const dia=/^\d+(\.\d+)?$/.test(diaTxt)?`Sesión ${Math.round(Number(diaTxt))}`:(diaTxt||"Entrenamiento");
       const micro=celdaTxt(ws,L.micro+(r0+6));
       const todos=[...bloques.values()];
       // Parte principal: un solo bloque, cada ejercicio con su código delante (A1, A2, B1…)
