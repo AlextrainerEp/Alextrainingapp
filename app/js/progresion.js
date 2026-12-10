@@ -199,28 +199,18 @@
   }
 
   /**
-   * Objetivo de esfuerzo por ciclo (método BCP, reglas de progresión por RPE/RIR):
-   * ciclo 1 → RIR 4 (RPE 6); ciclo 2 → RIR 3 (RPE 7); ciclo 3 → RIR 2 (RPE 8). Después de 3 se mantiene RPE 8.
-   */
-  function objetivoPorCiclo(ciclo) {
-    if (!ciclo || ciclo < 1) return null;
-    const rir = { 1: 4, 2: 3, 3: 2 }[Math.min(ciclo, 3)];
-    return { rir, rpe: 10 - rir, ciclo };
-  }
-
-  /**
    * Propuesta para la próxima aparición de un ejercicio de parte principal.
    * Orden: bloqueo, descarga; atleta avanzado → reglas de RPE (tabla de decidir) con el rango del esquema;
    * si no es avanzado y hay esquema (8-10-12…) → esquema; si no, reglas de RPE de siempre.
-   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo, avanzado, ciclo}
+   * El esquema y las reglas de RPE son constantes durante todos los microciclos hasta un cambio de planificación.
+   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo, avanzado, rpeObjetivo}
    */
   function proponer(o) {
-    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null, avanzado = false, ciclo = null } = o || {};
+    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null, avanzado = false, rpeObjetivo = null } = o || {};
     if (bloqueo) return { accion: 'bloqueado', repsNuevas: reps, kgNuevos: kg, motivo: `Sin progresar: ${bloqueo}` };
     if (descarga) return { accion: 'descarga', repsNuevas: reps, kgNuevos: kg, motivo: 'Semana de descarga: se mantiene el plan' };
     const lista = esquemaReps(prog);
-    const objetivo = avanzado ? objetivoPorCiclo(ciclo) : null;
-    const sufijo = objetivo ? ` · Ciclo ${objetivo.ciclo}: RIR ${objetivo.rir} (RPE ${objetivo.rpe})` : '';
+    const sufijo = avanzado && rpeObjetivo !== null ? ` · Objetivo de la planificación: RPE ${rpeObjetivo}` : '';
     if (avanzado) {
       const rango = lista ? { min: Math.min(...lista), max: Math.max(...lista) } : rangoReps(rep);
       const d = decidir({ rpe, reps: repsRealizadas({ reps }), rango, kg, paso, descarga, bloqueo });
@@ -233,7 +223,7 @@
     return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, objetivoPorCiclo, proponer, ultimaVez, esPrincipal };
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);

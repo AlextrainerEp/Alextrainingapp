@@ -145,10 +145,10 @@ t('esquema: bloqueo y descarga anulan la propuesta', () => {
 });
 
 t('avanzado: aplica las reglas de RPE y muestra el objetivo del ciclo', () => {
-  const base = { prog: '8-10-12', rep: '10', kg: 40, reps: 12, avanzado: true, ciclo: 1 };
+  const base = { prog: '8-10-12', rep: '10', kg: 40, reps: 12, avanzado: true, rpeObjetivo: 6 };
   let r = P.proponer({ ...base, rpe: 6 });
   assert.equal(r.accion, 'subir_carga'); assert.equal(r.kgNuevos, 42.5);
-  assert.match(r.motivo, /Ciclo 1: RIR 4 \(RPE 6\)/);
+  assert.match(r.motivo, /Objetivo de la planificación: RPE 6/);
   r = P.proponer({ ...base, rpe: 9, reps: 9 });
   assert.equal(r.accion, 'bajar_reps'); assert.equal(r.repsNuevas, 8);
 });
@@ -160,17 +160,10 @@ t('microciclos: cada entrenamiento una vez; un repetido abre microciclo nuevo', 
   assert.equal(P.contarMicrociclos([]).microciclos, 0);
   assert.equal(P.contarMicrociclos([{ fecha: '2026-11-03', titulo: 'Día 1' }, { fecha: '2026-11-03', titulo: 'Día 1' }]).microciclos, 2);
 });
-t('objetivo por ciclo: RIR 4, 3, 2 y se mantiene RPE 8 después', () => {
-  assert.equal(P.objetivoPorCiclo(1).rpe, 6);
-  assert.equal(P.objetivoPorCiclo(2).rir, 3);
-  assert.equal(P.objetivoPorCiclo(3).rpe, 8);
-  assert.equal(P.objetivoPorCiclo(5).rpe, 8);
-  assert.equal(P.objetivoPorCiclo(0), null);
-});
-t('avanzado sin ciclo conocido no muestra objetivo; principiante ignora el nivel', () => {
+t('avanzado sin objetivo de planificación no muestra objetivo; principiante ignora el nivel', () => {
   const r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true });
-  assert.doesNotMatch(r.motivo, /Ciclo/);
-  assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: false, ciclo: 2 }).accion, 'subir_reps');
+  assert.doesNotMatch(r.motivo, /Objetivo/);
+  assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: false, rpeObjetivo: 7 }).accion, 'subir_reps');
 });
 
 console.log(`\n${ok} pruebas correctas`);

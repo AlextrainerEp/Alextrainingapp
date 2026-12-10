@@ -79,7 +79,7 @@
 
     const ses = await db('GET', 'sesiones', `?cliente_id=eq.${clienteId}&select=id,fecha,titulo,bloques,registro,microciclo&order=fecha.desc`).catch(() => []);
     const hoy = ATLCarga.fecha.hoyISO();
-    // Microciclos ya vividos por este entrenado (sesiones hasta hoy): marca el ciclo de progresión
+    // Microciclos ya vividos por este entrenado (sesiones hasta hoy): solo informativo: la progresión no cambia por microciclo
     const ciclo = ATLProgresion.contarMicrociclos(ses.filter(x => String(x.fecha) <= hoy)).microciclos || null;
     const lista = el.querySelector('#pg-lista');
     const nombres = ejerciciosDelCliente(ses, hoy);
@@ -93,7 +93,7 @@
 
     const pintar = () => {
       const desc = el.querySelector('#pg-desc').checked;
-      el.querySelector('#pg-ciclo').textContent = ciclo ? `Microciclos vividos: ${ciclo} (ciclo ${ciclo} de progresión)` : 'Microciclos vividos: ninguno con fecha hasta hoy';
+      el.querySelector('#pg-ciclo').textContent = ciclo ? `Microciclos vividos: ${ciclo}` : 'Microciclos vividos: ninguno con fecha hasta hoy';
       lista.innerHTML = nombres.map((n, i) => {
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
@@ -102,7 +102,7 @@
         const reps = u ? u.reps : null;
         const pasoE = pasoDe(n);
         const avanzado = niveles[n] === 'avanzado';
-        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n), avanzado, ciclo });
+        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n), avanzado, rpeObjetivo: ATLProgresion.esfuerzoRPE({ rpe: plan.rpe, rir: plan.rir }) });
         const ultima = u ? `${esc2(u.fecha)}: ${u.reps ?? '—'} reps · ${fmtKg(u.kg)} · RPE ${u.rpe ?? '—'}` : 'Sin datos todavía';
         const cambia = ['subir_reps', 'subir_carga', 'bajar_reps', 'bajar_carga'].includes(d.accion);
         return `<div class="card prog-ej" data-i="${i}">
@@ -159,7 +159,7 @@
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
         const desc = el.querySelector('#pg-desc').checked;
-        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n), avanzado: niveles[n] === 'avanzado', ciclo });
+        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n), avanzado: niveles[n] === 'avanzado', rpeObjetivo: ATLProgresion.esfuerzoRPE({ rpe: plan.rpe, rir: plan.rir }) });
         guardar(n, dd.repsNuevas, dd.kgNuevos, b, card.querySelector(`[data-est="${i}"]`));
       });
       lista.querySelectorAll('[data-bloq]').forEach(s => s.onchange = () => {
