@@ -178,24 +178,24 @@
   }
 
   /**
-   * Microciclos de un entrenado = semanas de entrenamiento. Dos sesiones en la misma semana (lunes a domingo)
-   * cuentan como un solo microciclo. Devuelve cuántas semanas distintas tienen sesión.
-   * sesiones: [{fecha}]  (fecha «AAAA-MM-DD»)
+   * Microciclos de un entrenado: cada entrenamiento del plan se hace una vez por microciclo.
+   * Se recorren las sesiones en orden de fecha y se agrupan: un microciclo termina cuando aparece
+   * un entrenamiento que ya estaba en él (ese repetido abre el siguiente).
+   * Devuelve cuántos microciclos hay hasta la última sesión.
+   * sesiones: [{fecha, titulo}]
    */
   function contarMicrociclos(sesiones) {
-    const lunesDe = f => {
-      const d = new Date(`${String(f).slice(0, 10)}T00:00:00Z`);
-      if (Number.isNaN(d.getTime())) return null;
-      const dia = d.getUTCDay() || 7;
-      d.setUTCDate(d.getUTCDate() - (dia - 1));
-      return d.toISOString().slice(0, 10);
-    };
-    const semanas = new Set();
-    for (const s of sesiones || []) {
-      const lunes = s ? lunesDe(s.fecha) : null;
-      if (lunes) semanas.add(lunes);
+    const orden = [...(sesiones || [])]
+      .filter(s => s && s.fecha)
+      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const norm = t => String(t ?? '').trim().toLowerCase();
+    let microciclos = 0, actual = null;
+    for (const s of orden) {
+      const t = norm(s.titulo);
+      if (actual === null || actual.has(t)) { microciclos++; actual = new Set(); }
+      actual.add(t);
     }
-    return { microciclos: semanas.size };
+    return { microciclos };
   }
 
   /**
