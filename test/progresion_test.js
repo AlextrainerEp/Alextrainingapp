@@ -114,5 +114,34 @@ t('kgDeInt y ajustarInt con mancuernas «17,5+17,5kg» (por mano)', () => {
   assert.equal(P.ajustarInt('17,5+17,5kg', 20), '20+20 kg');
   assert.equal(P.ajustarInt('22,5kg', 25), '25 kg');
 });
+t('esquemaReps lee 8-10-12 y 5-4-3, y descarta «8» o texto', () => {
+  assert.deepEqual(P.esquemaReps('8-10-12'), [8, 10, 12]);
+  assert.deepEqual(P.esquemaReps('5-4-3'), [5, 4, 3]);
+  assert.equal(P.esquemaReps('8'), null);
+  assert.equal(P.esquemaReps('Parte principal'), null);
+});
+t('esquema ascendente 8-10-12: misma carga dentro del ciclo, sube carga al reiniciar', () => {
+  let r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8 });
+  assert.equal(r.accion, 'subir_reps'); assert.equal(r.repsNuevas, 10); assert.equal(r.kgNuevos, 20);
+  r = P.proponer({ prog: '8-10-12', rep: '12', kg: 20, reps: 12 });
+  assert.equal(r.accion, 'subir_carga'); assert.equal(r.repsNuevas, 8); assert.equal(r.kgNuevos, 22.5);
+  r = P.proponer({ prog: '8-10-12', rep: '10', kg: 20, reps: 9 });
+  assert.equal(r.accion, 'mantener'); assert.equal(r.kgNuevos, 20);
+});
+t('esquema descendente 5-4-3 reproduce el ejemplo del PDF (50, 52,5, 55, 52,5, 55, 57,5)', () => {
+  let kg = 50, rep = '5';
+  const cargas = [kg];
+  const seq = [];
+  for (let i = 0; i < 5; i++) {
+    const r = P.proponer({ prog: '5-4-3', rep, kg, reps: Number(rep) });
+    seq.push(r.repsNuevas); kg = r.kgNuevos; cargas.push(kg); rep = String(r.repsNuevas);
+  }
+  assert.deepEqual(cargas, [50, 52.5, 55, 52.5, 55, 57.5]);
+  assert.deepEqual(seq, [4, 3, 5, 4, 3]);
+});
+t('esquema: bloqueo y descarga anulan la propuesta', () => {
+  assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, bloqueo: 'dolor' }).accion, 'bloqueado');
+  assert.equal(P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, descarga: true }).accion, 'descarga');
+});
 
 console.log(`\n${ok} pruebas correctas`);

@@ -92,12 +92,11 @@
       lista.innerHTML = nombres.map((n, i) => {
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
-        const rango = ATLProgresion.rangoReps(plan.rep);
         const kg = ATLProgresion.kgDeInt(plan.int);
         const rpe = u ? u.rpe : null;
         const reps = u ? u.reps : null;
         const pasoE = pasoDe(n);
-        const d = ATLProgresion.decidir({ rpe, reps, rango, kg, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n) });
+        const d = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg, reps, rpe, paso: pasoE, descarga: desc, bloqueo: bloqueoDe(n) });
         const ultima = u ? `${esc2(u.fecha)}: ${u.reps ?? '—'} reps · ${fmtKg(u.kg)} · RPE ${u.rpe ?? '—'}` : 'Sin datos todavía';
         const cambia = ['subir_reps', 'subir_carga', 'bajar_reps', 'bajar_carga'].includes(d.accion);
         return `<div class="card prog-ej" data-i="${i}">
@@ -149,7 +148,7 @@
         const plan = planDe(ses, hoy, n) || {};
         const u = ATLProgresion.ultimaVez(ses, n, e => normEj(e));
         const desc = el.querySelector('#pg-desc').checked;
-        const dd = ATLProgresion.decidir({ rpe: u ? u.rpe : null, reps: u ? u.reps : null, rango: ATLProgresion.rangoReps(plan.rep), kg: ATLProgresion.kgDeInt(plan.int), paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n) });
+        const dd = ATLProgresion.proponer({ prog: plan.prog, rep: plan.rep, kg: ATLProgresion.kgDeInt(plan.int), reps: u ? u.reps : null, rpe: u ? u.rpe : null, paso: pasoDe(n), descarga: desc, bloqueo: bloqueoDe(n) });
         guardar(n, dd.repsNuevas, dd.kgNuevos, b, card.querySelector(`[data-est="${i}"]`));
       });
       lista.querySelectorAll('[data-bloq]').forEach(s => s.onchange = () => {

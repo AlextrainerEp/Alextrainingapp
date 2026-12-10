@@ -130,7 +130,71 @@
     return null;
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, ultimaVez, esPrincipal };
+  /**
+   * Esquema de repeticiones del método BCP («8-10-12», «6-7-8», «5-4-3»…), columna «Progresión» de la plantilla.
+   * Devuelve la lista en orden de sesiones, o null si el texto no es un esquema de al menos dos cifras.
+   */
+  function esquemaReps(prog) {
+    const t = String(prog ?? '').trim();
+    if (!/^\d+(\s*[-–\/]\s*\d+)+$/.test(t)) return null;
+    const lista = (t.match(/\d+/g) || []).map(Number);
+    return lista.length >= 2 ? lista : null;
+  }
+
+  /**
+   * Progresión por esquema (método BCP, modelos de progresión de cargas):
+   * - Dentro de un ciclo la carga no cambia y las repeticiones siguen la lista (8 → 10 → 12).
+   * - Si el esquema es ascendente, al terminar el ciclo vuelve a la primera cifra y sube la carga un paso.
+   * - Si el esquema es descendente (5 → 4 → 3), cada sesión baja las repeticiones y sube la carga un paso;
+   *   al reiniciar el ciclo vuelve a la primera cifra con la carga un paso por debajo (como en el ejemplo
+   *   del PDF: 50, 52,5, 55, 52,5, 55, 57,5 kg).
+   * Solo avanza si cumplió las repeticiones prescritas; si no, repite la misma sesión.
+   * o: {lista, reps (realizadas), prescritas (de la sesión hecha), kg, paso}
+   */
+  function decidirEsquema(o) {
+    const { lista, reps = null, prescritas = null, kg = null, paso = 2.5 } = o || {};
+    const base = { accion: 'sin_cambio', repsNuevas: reps, kgNuevos: kg, motivo: '' };
+    if (reps === null || prescritas === null) return { ...base, accion: 'sin_datos', motivo: 'Faltan repeticiones realizadas o prescritas' };
+    if (reps < prescritas) return { accion: 'mantener', repsNuevas: prescritas, kgNuevos: kg, motivo: 'No llegó a las repeticiones prescritas: repite la misma carga y repeticiones' };
+
+    const idx = lista.indexOf(prescritas);
+    if (idx === -1) return { ...base, accion: 'sin_datos', motivo: `Las repeticiones prescritas (${prescritas}) no están en el esquema ${lista.join('-')}` };
+
+    const descendente = lista[0] > lista[lista.length - 1];
+    const siguiente = (idx + 1) % lista.length;
+    const reinicia = idx + 1 >= lista.length;
+    const repsNuevas = lista[siguiente];
+
+    if (kg === null) return { accion: 'sin_datos', repsNuevas, kgNuevos: null, motivo: 'Sin carga registrada: no se puede calcular el paso de carga' };
+
+    if (!descendente) {
+      if (!reinicia) return { accion: 'subir_reps', repsNuevas, kgNuevos: kg, motivo: `Esquema ${lista.join('-')}: misma carga, siguiente cifra de repeticiones` };
+      return { accion: 'subir_carga', repsNuevas, kgNuevos: redondeo(kg + paso, paso), motivo: `Fin de ciclo del esquema ${lista.join('-')}: sube carga un paso y vuelve a ${repsNuevas} repeticiones` };
+    }
+    if (!reinicia) return { accion: 'subir_carga', repsNuevas, kgNuevos: redondeo(kg + paso, paso), motivo: `Esquema ${lista.join('-')}: menos repeticiones y carga un paso más` };
+    const bajada = redondeo(kg - paso, paso);
+    if (bajada <= 0) return { ...base, accion: 'sin_datos', motivo: 'Reinicio de ciclo con carga no válida: revisa a mano' };
+    return { accion: 'subir_carga', repsNuevas, kgNuevos: bajada, motivo: `Reinicio del ciclo ${lista.join('-')}: vuelve a ${repsNuevas} repeticiones con un paso menos de carga` };
+  }
+
+  /**
+   * Propuesta para la próxima aparición de un ejercicio de parte principal.
+   * Si la columna «Progresión» trae un esquema (8-10-12…), manda el esquema; si no, el motor de RPE.
+   * o: {prog, rep, kg, reps, rpe, paso, descarga, bloqueo}
+   */
+  function proponer(o) {
+    const { prog = null, rep = null, kg = null, reps = null, rpe = null, paso = 2.5, descarga = false, bloqueo = null } = o || {};
+    if (bloqueo) return { accion: 'bloqueado', repsNuevas: reps, kgNuevos: kg, motivo: `Sin progresar: ${bloqueo}` };
+    if (descarga) return { accion: 'descarga', repsNuevas: reps, kgNuevos: kg, motivo: 'Semana de descarga: se mantiene el plan' };
+    const lista = esquemaReps(prog);
+    if (lista) {
+      const rango = rangoReps(rep);
+      return decidirEsquema({ lista, reps: repsRealizadas({ reps }), prescritas: rango ? rango.min : null, kg, paso });
+    }
+    return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
+  }
+
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);
