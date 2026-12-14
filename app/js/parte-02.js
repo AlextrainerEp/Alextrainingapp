@@ -2026,7 +2026,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     return `<div class="card lista-panel"><div class="row" style="justify-content:space-between"><h3>${quiere?"✅ Entrenos realizados":"⏳ Entrenos pendientes"} (${items.length})</h3><button class="sec" data-cerrarlista>✕</button></div>${filas||`<p class="muted">${quiere?"Todavía no hay entrenos realizados.":"No quedan entrenos pendientes."}</p>`}</div>`;
   };
 
-  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
+  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}${microPorId.get(s.id)?` <small class="micro-tag">· Microciclo ${microPorId.get(s.id)}</small>`:""}</h3></summary>
       ${admin?(ed?`<div class="row e-modos ses-barra"><button class="gold" data-edtxt="${s.id}">✏️ Editar como texto</button><button class="sec" data-ed="${s.id}">▦ Editar en tabla</button><button class="sec" data-copses="${s.id}">📋 Copiar sesión</button><button class="sec" data-pegses="${s.id}">📥 Pegar sesión</button><span class="muted" data-bst="${s.id}"></span></div>`:`<div class="row e-modos ses-barra"><button class="gold" data-editar="${s.id}">✏️ Editar</button><button class="sec" data-copses="${s.id}">📋 Copiar</button><span class="muted" data-bst="${s.id}"></span></div>`):""}
       ${sesionHTML(s,true,true,ed,admin)}
       <div class="row"><button data-save="${s.id}">${admin?"Guardar cambios":"Guardar registro"}</button>${admin?`${ed?`<button class="sec" data-cerrar="${s.id}">✔ Cerrar edición</button>`:""}<button class="danger" data-del="${s.id}">Borrar</button>`:""}<span class="muted" data-st="${s.id}"></span></div>
@@ -2159,7 +2159,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
-      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):(microPorId.has(s.id)?`<p class="micro-cab">Microciclo ${microPorId.get(s.id)}</p>`:"")+tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
+      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
     if(cont.querySelector("[data-prev]")){
