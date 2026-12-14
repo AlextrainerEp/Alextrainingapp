@@ -1964,16 +1964,9 @@ function listaConMicro(items,pintarFila){
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
-  // Microciclo de cada sesión de fuerza hecha: cada entrenamiento cuenta sus repeticiones en orden de marcado
-  let ajusteMicro=0;
+  // Microciclo de cada sesión: el que trae la plantilla (o el que puso el entrenador en el editor de la sesión)
   const microPorId=new Map();
-  try{
-    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_ajuste`))[0]||{};
-    ajusteMicro=at.microciclos_ajuste||0;
-  }catch(e){}
-  {
-    ATLProgresion.microciclosPorSesion(todas).forEach(({s,n})=>microPorId.set(s.id, n));
-  }
+  ATLProgresion.microciclosPorSesion(todas).forEach(({s,n})=>microPorId.set(s.id, n));
   let zonasRes=[];
   if(admin){try{const [pf]=await db("GET","perfiles",`?id=eq.${clienteId}&select=modulos`);RES_ACTIVA=modulosDe(pf).includes("resistencia")}catch(e){RES_ACTIVA=false}}
   if(resis.length){try{zonasRes=await db("GET","zonas",`?atleta_id=eq.${resis[0].atleta_id}&select=*`)}catch(e){}}

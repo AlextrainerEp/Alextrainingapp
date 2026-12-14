@@ -152,33 +152,15 @@ t('avanzado: aplica las reglas de RPE y muestra el objetivo del ciclo', () => {
   r = P.proponer({ ...base, rpe: 9, reps: 9 });
   assert.equal(r.accion, 'bajar_reps'); assert.equal(r.repsNuevas, 8);
 });
-t('microciclos: se cuentan solo las hechas, en orden de marcado; un repetido abre microciclo nuevo', () => {
-  const h = (titulo, hecha_at) => ({ titulo, hecha_at });
-  // Semana 1: A y B. Semana 2: solo A. Semana 3: B primero y luego A.
-  const s = [h('A', '2026-11-02T10:00Z'), h('B', '2026-11-04T10:00Z'), h('A', '2026-11-09T10:00Z'), h('B', '2026-11-16T10:00Z'), h('A', '2026-11-18T10:00Z')];
-  assert.equal(P.contarMicrociclos(s).microciclos, 3);
-  assert.equal(P.contarMicrociclos([{ titulo: 'A', hecha_at: null }, { titulo: 'A' }]).microciclos, 0);
-  assert.equal(P.contarMicrociclos([]).microciclos, 0);
+t('microciclo: cada sesión toma el número de su columna microciclo', () => {
+  const s = [{ fecha: '04/12/2026', microciclo: '1' }, { fecha: '09/12/2026', microciclo: 'Microciclo 1' }, { fecha: '11/12/2026', microciclo: '2' }, { fecha: '12/12/2026', microciclo: '' }];
+  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2]);
+  assert.deepEqual(P.microciclosPorSesion([{ fecha: '04/12/2026', microciclo: null }]), []);
 });
-t('microciclo por sesión: cada entrenamiento cuenta sus propias repeticiones', () => {
-  const h = (titulo, hecha_at) => ({ titulo, hecha_at });
-  const s = [h('A', '2026-11-02T10:00Z'), h('B', '2026-11-04T10:00Z'), h('A', '2026-11-09T10:00Z'), h('B', '2026-11-16T10:00Z'), h('A', '2026-11-18T10:00Z')];
-  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2, 2, 3]);
-});
-t('microciclos: el sufijo de fecha del import no cuenta como otro entrenamiento', () => {
-  const s = [{ titulo: 'Día 1 · 04/12/2026', hecha_at: '2026-12-04T10:00Z' }, { titulo: 'Día 2 · 14/12/2026', hecha_at: '2026-12-14T10:00Z' }, { titulo: 'Día 1 · 17/12/2026', hecha_at: '2026-12-17T10:00Z' }];
+t('microciclos vividos: el mayor número entre las sesiones hechas', () => {
+  const s = [{ microciclo: '1', hecha_at: '2026-12-04T10:00Z' }, { microciclo: '2', hecha_at: '2026-12-11T10:00Z' }, { microciclo: '3', hecha_at: null }];
   assert.equal(P.contarMicrociclos(s).microciclos, 2);
-  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2]);
-});
-t('mismo entrenamiento = mismos ejercicios de parte principal, aunque el título o la carga cambien', () => {
-  const pp = ejs => [{ nombre: 'Parte principal', ejercicios: ejs.map(ej => ({ ej })) }];
-  const s = [
-    { titulo: 'Fuerza', hecha_at: '2026-12-04T10:00Z', bloques: [{ nombre: 'MOVILIDAD', ejercicios: [{ ej: 'Cat camel' }] }, ...pp(['Sentadilla', 'Remo'])] },
-    { titulo: 'Fuerza · 09/12/2026', hecha_at: '2026-12-09T10:00Z', bloques: pp(['Press banca', 'Dominadas']) },
-    { titulo: 'Otro título', hecha_at: '2026-12-11T10:00Z', bloques: pp(['Remo', 'Sentadilla']) }
-  ];
-  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2]);
-  assert.equal(P.firmaEntreno({ bloques: pp(['b', 'a']) }), P.firmaEntreno({ bloques: pp(['A ', 'B']) }));
+  assert.equal(P.contarMicrociclos([]).microciclos, 0);
 });
 t('avanzado sin objetivo de planificación no muestra objetivo; principiante ignora el nivel', () => {
   const r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true });
