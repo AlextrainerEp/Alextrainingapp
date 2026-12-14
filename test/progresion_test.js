@@ -170,6 +170,16 @@ t('microciclos: el sufijo de fecha del import no cuenta como otro entrenamiento'
   assert.equal(P.contarMicrociclos(s).microciclos, 2);
   assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2]);
 });
+t('mismo entrenamiento = mismos ejercicios de parte principal, aunque el título o la carga cambien', () => {
+  const pp = ejs => [{ nombre: 'Parte principal', ejercicios: ejs.map(ej => ({ ej })) }];
+  const s = [
+    { titulo: 'Fuerza', hecha_at: '2026-12-04T10:00Z', bloques: [{ nombre: 'MOVILIDAD', ejercicios: [{ ej: 'Cat camel' }] }, ...pp(['Sentadilla', 'Remo'])] },
+    { titulo: 'Fuerza · 09/12/2026', hecha_at: '2026-12-09T10:00Z', bloques: pp(['Press banca', 'Dominadas']) },
+    { titulo: 'Otro título', hecha_at: '2026-12-11T10:00Z', bloques: pp(['Remo', 'Sentadilla']) }
+  ];
+  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2]);
+  assert.equal(P.firmaEntreno({ bloques: pp(['b', 'a']) }), P.firmaEntreno({ bloques: pp(['A ', 'B']) }));
+});
 t('avanzado sin objetivo de planificación no muestra objetivo; principiante ignora el nivel', () => {
   const r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true });
   assert.doesNotMatch(r.motivo, /Objetivo/);

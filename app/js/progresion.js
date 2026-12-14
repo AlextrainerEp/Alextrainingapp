@@ -198,15 +198,28 @@
    * La 1.ª vez que se hace es microciclo 1, la 2.ª vez microciclo 2, etc.
    * Devuelve [{s, n}] en orden de marcado.
    */
-  function microciclosPorSesion(sesiones) {
-    // El entrenamiento se identifica por su nombre: se quita el sufijo de fecha del import («Hoja · 04/12/2026»)
+  /**
+   * Identidad de un entrenamiento: sus ejercicios de parte principal (sin calentamiento), normalizados y ordenados.
+   * Mismos ejercicios = mismo entrenamiento, aunque el título cambie o la carga sea otra.
+   * Si la sesión no tiene ejercicios de parte principal, se usa el título (sin el sufijo de fecha del import).
+   */
+  function firmaEntreno(s) {
     const norm = t => String(t ?? '').replace(/\s*·\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*$/, '').trim().toLowerCase();
+    const ejs = [];
+    (s.bloques || []).forEach(b => {
+      if (!esPrincipal(b && b.nombre)) return;
+      (b.ejercicios || []).forEach(e => { const n = String(e && e.ej || '').trim().toLowerCase().replace(/\s+/g, ' '); if (n) ejs.push(n); });
+    });
+    return ejs.length ? 'ej:' + [...new Set(ejs)].sort().join('|') : 'tit:' + norm(s.titulo);
+  }
+
+  function microciclosPorSesion(sesiones) {
     const hechas = (sesiones || [])
       .filter(s => s && s.hecha_at)
       .sort((a, b) => String(a.hecha_at).localeCompare(String(b.hecha_at)));
     const cuenta = new Map();
     return hechas.map(s => {
-      const t = norm(s.titulo);
+      const t = firmaEntreno(s);
       const n = (cuenta.get(t) || 0) + 1;
       cuenta.set(t, n);
       return { s, n };
@@ -243,7 +256,7 @@
     return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
   }
 
-  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, microciclosPorSesion, fechaIso, proponer, ultimaVez, esPrincipal };
+  const API = { firmaEntreno, esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, microciclosPorSesion, fechaIso, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);
