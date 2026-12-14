@@ -1964,7 +1964,7 @@ function listaConMicro(items,pintarFila){
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
-  // Microciclo de cada sesión de fuerza hecha: en orden de marcado (un entrenamiento repetido abre microciclo nuevo)
+  // Microciclo de cada sesión de fuerza hecha: cada entrenamiento cuenta sus repeticiones en orden de marcado
   let ajusteMicro=0;
   const microPorId=new Map();
   try{
@@ -1972,8 +1972,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     ajusteMicro=at.microciclos_ajuste||0;
   }catch(e){}
   {
-    const hechas=todas.filter(s=>s.hecha_at).sort((a,b)=>String(a.hecha_at).localeCompare(String(b.hecha_at)));
-    hechas.forEach((s,i)=>microPorId.set(s.id, ATLProgresion.contarMicrociclos(hechas.slice(0,i+1)).microciclos));
+    ATLProgresion.microciclosPorSesion(todas).forEach(({s,n})=>microPorId.set(s.id, n));
   }
   let zonasRes=[];
   if(admin){try{const [pf]=await db("GET","perfiles",`?id=eq.${clienteId}&select=modulos`);RES_ACTIVA=modulosDe(pf).includes("resistencia")}catch(e){RES_ACTIVA=false}}
@@ -2167,7 +2166,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
-      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):(microPorId.has(s.id)?`<p class="micro-cab">Microciclo ${microPorId.get(s.id)+ajusteMicro}</p>`:"")+tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
+      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):(microPorId.has(s.id)?`<p class="micro-cab">Microciclo ${microPorId.get(s.id)}</p>`:"")+tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
     if(cont.querySelector("[data-prev]")){

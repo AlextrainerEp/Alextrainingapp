@@ -160,6 +160,11 @@ t('microciclos: se cuentan solo las hechas, en orden de marcado; un repetido abr
   assert.equal(P.contarMicrociclos([{ titulo: 'A', hecha_at: null }, { titulo: 'A' }]).microciclos, 0);
   assert.equal(P.contarMicrociclos([]).microciclos, 0);
 });
+t('microciclo por sesión: cada entrenamiento cuenta sus propias repeticiones', () => {
+  const h = (titulo, hecha_at) => ({ titulo, hecha_at });
+  const s = [h('A', '2026-11-02T10:00Z'), h('B', '2026-11-04T10:00Z'), h('A', '2026-11-09T10:00Z'), h('B', '2026-11-16T10:00Z'), h('A', '2026-11-18T10:00Z')];
+  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2, 2, 3]);
+});
 t('avanzado sin objetivo de planificación no muestra objetivo; principiante ignora el nivel', () => {
   const r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true });
   assert.doesNotMatch(r.motivo, /Objetivo/);
