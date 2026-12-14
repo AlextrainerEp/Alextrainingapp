@@ -165,6 +165,11 @@ t('microciclo por sesión: cada entrenamiento cuenta sus propias repeticiones', 
   const s = [h('A', '2026-11-02T10:00Z'), h('B', '2026-11-04T10:00Z'), h('A', '2026-11-09T10:00Z'), h('B', '2026-11-16T10:00Z'), h('A', '2026-11-18T10:00Z')];
   assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2, 2, 3]);
 });
+t('microciclos: el sufijo de fecha del import no cuenta como otro entrenamiento', () => {
+  const s = [{ titulo: 'Día 1 · 04/12/2026', hecha_at: '2026-12-04T10:00Z' }, { titulo: 'Día 2 · 14/12/2026', hecha_at: '2026-12-14T10:00Z' }, { titulo: 'Día 1 · 17/12/2026', hecha_at: '2026-12-17T10:00Z' }];
+  assert.equal(P.contarMicrociclos(s).microciclos, 2);
+  assert.deepEqual(P.microciclosPorSesion(s).map(x => x.n), [1, 1, 2]);
+});
 t('avanzado sin objetivo de planificación no muestra objetivo; principiante ignora el nivel', () => {
   const r = P.proponer({ prog: '8-10-12', rep: '8', kg: 20, reps: 8, rpe: 9, avanzado: true });
   assert.doesNotMatch(r.motivo, /Objetivo/);

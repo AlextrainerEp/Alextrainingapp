@@ -199,7 +199,8 @@
    * Devuelve [{s, n}] en orden de marcado.
    */
   function microciclosPorSesion(sesiones) {
-    const norm = t => String(t ?? '').trim().toLowerCase();
+    // El entrenamiento se identifica por su nombre: se quita el sufijo de fecha del import («Hoja · 04/12/2026»)
+    const norm = t => String(t ?? '').replace(/\s*·\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*$/, '').trim().toLowerCase();
     const hechas = (sesiones || [])
       .filter(s => s && s.hecha_at)
       .sort((a, b) => String(a.hecha_at).localeCompare(String(b.hecha_at)));
