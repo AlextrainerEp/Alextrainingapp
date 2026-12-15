@@ -1987,7 +1987,8 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
   const txtDia=k=>{const [y2,m2,d2]=k.split("-");return `${d2}/${m2}/${y2}`};
   let deshacer=null;
   const porDia=new Map();
-  const meterRes=()=>resis.forEach(p=>porDia.set(p.fecha,[...(porDia.get(p.fecha)||[]),p]));
+  // Las sesiones de resistencia ya se ven en la vista de resistencia: aquí no se repiten
+  const meterRes=()=>{};
   conF.forEach(({s,d})=>{const k=isoLocal(d);porDia.set(k,[...(porDia.get(k)||[]),s])});
   meterRes();
   const sinFecha=todas.filter(s=>!parseFecha(s.fecha));
@@ -1997,8 +1998,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     const quiere=modo==="hechas";
     const items=[
       ...conF.map(({s,d})=>({k:isoLocal(d),s})),
-      ...todas.filter(s=>!parseFecha(s.fecha)).map(s=>({k:"",s})),
-      ...resis.map(p=>({k:String(p.fecha).slice(0,10),s:p}))
+      ...todas.filter(s=>!parseFecha(s.fecha)).map(s=>({k:"",s}))
     ].filter(x=>esHecha(x.s)===quiere).sort((a,b)=>quiere?(b.k||"").localeCompare(a.k||""):(a.k||"9").localeCompare(b.k||"9"));
     const filas=items.map(({k,s})=>{
       let nom,det="";
