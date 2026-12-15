@@ -23,7 +23,7 @@
     16: 37.4, 17: 6.4, 18: 10, 19: 14, 20: 5.1, 21: 24.4, 22: 8.4, 23: 10, 24: 16.1, 25: 10, 26: 10, 27: 14 };
 
   const colL = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
-  const esPrincipal = b => /^parte principal/i.test(String(b.nombre || ''));
+  const esPrincipal = b => /^(parte )?principal/i.test(String(b.nombre || ''));
   const numOTexto = v => { const x = String(v ?? '').trim(); return x !== '' && /^-?\d+([.,]\d+)?$/.test(x) ? Number(x.replace(',', '.')) : x; };
   const serialExcel = iso => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; };
   const fechaDate = iso => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d, 12); };
