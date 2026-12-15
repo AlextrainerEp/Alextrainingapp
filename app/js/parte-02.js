@@ -2158,10 +2158,18 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${resLeyenda(resis)}
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
+      ${todas.some(s=>!esCarrera(s)&&(s.bloques||[]).length)?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':""}
       ${resis.length?'<div data-vista-res></div>':""}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
       ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
+    cont.querySelectorAll("[data-xlsx-fuerza]").forEach(b=>b.onclick=async()=>{
+      try{
+        const at=await db("GET","atletas",`?user_id=eq.${clienteId}&select=nombre`).catch(()=>[]);
+        const fuerza=todas.filter(s=>!esCarrera(s)&&(s.bloques||[]).length);
+        ATLExportarFuerza.descargar(fuerza,(at[0]&&at[0].nombre)||"");
+      }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
+    });
     const vistaRes=cont.querySelector("[data-vista-res]");
     if(vistaRes&&window.ATLVistaSesion) ATLVistaSesion.montar(vistaRes,resis,zonasRes,{fecha:diaSel,
       guardar:async(id,cambios,fecha)=>{
