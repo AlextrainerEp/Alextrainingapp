@@ -2159,7 +2159,6 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
       ${todas.some(s=>!esCarrera(s)&&(s.bloques||[]).length)?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':""}
-      ${resis.length?'<div data-vista-res></div>':""}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
       ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
@@ -2170,15 +2169,6 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         await ATLExportarFuerza.descargar(fuerza,(at[0]&&at[0].nombre)||"");
       }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
     });
-    const vistaRes=cont.querySelector("[data-vista-res]");
-    if(vistaRes&&window.ATLVistaSesion) ATLVistaSesion.montar(vistaRes,resis,zonasRes,{fecha:diaSel,
-      guardar:async(id,cambios,fecha)=>{
-        const pr=resis.find(x=>String(x.id)===String(id))||{};
-        const filas=await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=representation");
-        if(!filas||!filas.length) throw new Error("No se ha guardado: el servidor no ha aceptado el cambio (permisos o sesión no encontrada). Avisa a tu entrenador.");
-        if(!admin&&cambios.estado==="hecha") mostrarMotivacion(motivarCompletado({tipo:"resis",rpe:cambios.rpe,km:cambios.km_reales,ses:resPartes(pr)[0]}));
-        await tabEntrenosCal(host,clienteId,admin,fecha,admin?"Sesión guardada":(cambios.estado==="hecha"?"¡Bien hecho! Sesión registrada ✓":"Guardado ✓"));
-      }});
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
     if(cont.querySelector("[data-prev]")){
       cont.querySelector("[data-prev]").onclick=()=>{mes=new Date(y,mo-1,1);pintar()};
