@@ -24,6 +24,13 @@
   const numOTexto = v => { const x = String(v ?? '').trim(); return x !== '' && /^-?\d+([.,]\d+)?$/.test(x) ? Number(x.replace(',', '.')) : x; };
   const serialExcel = iso => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; };
   const fechaDate = iso => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d, 12); };
+  // Fecha de sesión en ISO (AAAA-MM-DD). Acepta también DD/MM/AAAA; si no se entiende, devuelve ''
+  const isoDe = f => {
+    const t = String(f ?? '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+    const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  };
 
   // Filas de ejercicios de un lado: calentamiento/movilidad y parte principal por separado
   function filasDeSesion(sesion) {
@@ -48,8 +55,9 @@
     const estilo = (r, c1, c2, st) => { for (let c = c1; c <= c2; c++) Object.assign(at(r, c), { st: Object.assign({}, at(r, c).st || {}, st) }); };
     const fusion = (r1, c1, r2, c2, st) => { merges.push({ r1, c1, r2, c2 }); if (st) estilo(r1, c1, c2, st); };
 
-    const ordenadas = (sesiones || []).filter(s => s && s.fecha && (s.bloques || []).length)
-      .slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const ordenadas = (sesiones || []).filter(s => s && (s.bloques || []).length)
+      .map(s => ({ ...s, fecha: isoDe(s.fecha) })).filter(s => s.fecha)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
     let r0 = BAND_HEAD;
     for (let i = 0; i < ordenadas.length; i += 2) {
       const izq = ordenadas[i], der = ordenadas[i + 1];
