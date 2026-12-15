@@ -1992,6 +1992,22 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
   meterRes();
   const sinFecha=todas.filter(s=>!parseFecha(s.fecha));
   const editando=new Set(); let abrirId=null; let listaVer=null;
+  // Semana oculta: los 7 días de la semana de diaSel, con un punto por cada entreno
+  const semanaMini=()=>{
+    const [yy,mm,dd]=diaSel.split("-").map(Number), base=new Date(yy,mm-1,dd);
+    const ini=new Date(yy,mm-1,dd-((base.getDay()+6)%7));
+    const nombres=["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
+    return nombres.map((nom,i)=>{
+      const d=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+i), k=isoLocal(d);
+      const lista=porDia.get(k)||[];
+      const chips=lista.map(t=>{
+        const tp=t._res?t.tipo:(esCarrera(t)?aResistencia(t).tipo:"fuerza");
+        const col=RES_COLOR[tp]||RES_COLOR.otro;
+        return `<button type="button" class="cal-mini-chip${(t._res?resHecha(t):hecho(t))?" ok":""}" style="background:${col}" data-minidia="${k}" title="${esc(t._res?resPartes(t)[0]:(t.titulo||"Sesión"))}" aria-label="Abrir calendario: ${esc(t._res?resPartes(t)[0]:(t.titulo||"Sesión"))}"></button>`;
+      }).join("");
+      return `<div class="cal-mini-dia${k===hoyIso?" hoy":""}${k===diaSel?" sel":""}"><span>${nom}</span><b>${d.getDate()}</b>${chips}</div>`;
+    }).join("");
+  };
   const fmtD=k=>k?k.split("-").reverse().join("/"):"Sin fecha";
   const panelLista=(modo)=>{
     const quiere=modo==="hechas";
@@ -2148,10 +2164,10 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       ${admin?`<div class="row res-acceso"><button class="sec" data-vercarga>📈 Ver carga de entrenamiento de este atleta</button></div>`:""}
       <div class="resumen resumen-click"><div data-lista="pend" class="${listaVer==="pend"?"on":""}"><b>${pend}</b><small>pendientes</small></div><div data-lista="hechas" class="${listaVer==="hechas"?"on":""}"><b>${hechas}</b><small>completadas</small></div><div><b>${proxTxt}</b><small>próximo entreno</small></div></div>
       ${listaVer?panelLista(listaVer):""}
-      ${CAL_OCULTO&&!modoSel?`<div class="cal-wrap card cal-mini">
-        <button class="sec" data-diaant title="Entreno anterior" aria-label="Entreno anterior">‹</button>
-        <button class="cal-mini-ver" data-calver>📅 <b>${+ad} ${MESES_CAL[+am-1]}</b><span>Ver calendario ▼</span></button>
-        <button class="sec" data-diasig title="Entreno siguiente" aria-label="Entreno siguiente">›</button>
+      ${CAL_OCULTO&&!modoSel?`<div class="cal-wrap card cal-mini cal-mini-sem">
+        <button class="sec" data-semprev aria-label="Semana anterior">‹</button>
+        <div class="cal-mini-semana">${semanaMini()}</div>
+        <button class="sec" data-semnext aria-label="Semana siguiente">›</button>
       </div>`:`<div class="cal-wrap card">
         <div class="cal-head"><button class="sec" data-prev>‹</button><b>${MESES_CAL[mo]} ${y}</b><button class="sec" data-next>›</button></div>
         <div class="cal-grid">${DIAS_SEM.map(d=>`<div class="cal-dh">${d}</div>`).join("")}${celdas.join("")}</div>
@@ -2159,8 +2175,9 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
       ${todas.some(s=>!esCarrera(s)&&(s.bloques||[]).length)?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':""}
-      <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
+      ${CAL_OCULTO&&!modoSel?"":`<h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
       ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
+      `}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
     cont.querySelectorAll("[data-xlsx-fuerza]").forEach(b=>b.onclick=async()=>{
       try{
@@ -2170,6 +2187,10 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
     });
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
+    const desplazarDia=(k,n)=>{const [yy,mm,dd]=k.split("-").map(Number);const d=new Date(yy,mm-1,dd+n);return isoLocal(d)};
+    cont.querySelector("[data-semprev]")&&(cont.querySelector("[data-semprev]").onclick=()=>{diaSel=desplazarDia(diaSel,-7);pintar()});
+    cont.querySelector("[data-semnext]")&&(cont.querySelector("[data-semnext]").onclick=()=>{diaSel=desplazarDia(diaSel,7);pintar()});
+    cont.querySelectorAll("[data-minidia]").forEach(b=>b.onclick=()=>{diaSel=b.dataset.minidia;CAL_OCULTO=false;const [yy,mm]=diaSel.split("-");mes=new Date(+yy,+mm-1,1);pintar();setTimeout(irTitulo,0)});
     if(cont.querySelector("[data-prev]")){
       cont.querySelector("[data-prev]").onclick=()=>{mes=new Date(y,mo-1,1);pintar()};
       cont.querySelector("[data-next]").onclick=()=>{mes=new Date(y,mo+1,1);pintar()};
