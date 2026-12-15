@@ -144,6 +144,9 @@
 .vs-zona{display:inline-block;min-width:32px;text-align:center;border-radius:4px;padding:1px 6px;font-weight:700;font-size:12px;color:#111}
 .vs-note{font-size:12px;color:#6b7785;margin:8px 0 0}
 .vs-wrap [hidden]{display:none!important}
+.vs-explica{margin:6px 0 10px;padding:10px 12px;border-radius:8px;background:#f7f9fb;border:1px solid #d9dee5}
+.vs-explica h4{margin:0 0 4px}
+.vs-explica p{margin:0;white-space:pre-line;line-height:1.45}
 .vs-ocultar{display:block;margin:10px 0 0 auto;font:inherit;font-size:13px;padding:6px 12px;border:1px solid #d9dee5;background:#f7f9fb;border-radius:6px;cursor:pointer}
 .vs-mini-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .vs-mini-day{min-width:0;text-align:center;font-size:12px;padding:4px 2px;border-radius:6px;background:#f7f9fb}
@@ -263,6 +266,7 @@
       det.innerHTML = `
         <h3>${esc(titulo(s))}</h3>
         <p class="vs-meta"><span style="color:${color};font-weight:700">${esc(TIPO_NOM[s.tipo] || 'Resistencia')}</span> · ${s.fecha.split('-').reverse().join('/')} · ${estadoTxt(s)}</p>
+        ${extra ? `<div class="vs-explica"><h4>Explicación del entrenamiento</h4><p>${esc(extra)}</p></div>` : ''}
         <div class="vs-stats">
           <div class="vs-stat"><b>${Math.round(t.min)}</b><span>min planificados</span></div>
           <div class="vs-stat"><b>${t.km ? t.km : '—'}</b><span>km planificados</span></div>
@@ -279,7 +283,6 @@
         ${t.pasos.length ? `<div class="vs-scroll"><table class="vs-table">
           <thead><tr><th>Nº</th><th>Paso</th><th>Duración</th><th>Zona</th><th>Ritmo objetivo</th><th>FC</th></tr></thead>
           <tbody>${filas}</tbody></table></div>` : '<p class="vs-meta">Esta sesión no tiene pasos detallados.</p>'}
-        ${extra ? `<p class="vs-note">${esc(extra)}</p>` : ''}
         ${cronometrados.length < t.pasos.length ? '<p class="vs-note">Los pasos en km no tienen tiempo fijo, así que no aparecen en la barra.</p>' : ''}
         ${formRegistro(s)}`;
 
