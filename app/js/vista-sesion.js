@@ -11,6 +11,7 @@
   const TIPO_COL = { rodaje: '#1976d2', series: '#d32f2f', tirada: '#2e7d32', fuerza: '#7b1fa2', bici: '#f57c00', test: '#00838f', otro: '#607d8b' };
   const TIPO_NOM = { rodaje: 'Rodaje', series: 'Series', tirada: 'Tirada larga', fuerza: 'Fuerza', bici: 'Bici', test: 'Test', otro: 'Otro' };
   const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  let OCULTO = false;   // el calendario semanal se puede ocultar y se recuerda al guardar
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -142,6 +143,9 @@
 .vs-table td.n{font-variant-numeric:tabular-nums}
 .vs-zona{display:inline-block;min-width:32px;text-align:center;border-radius:4px;padding:1px 6px;font-weight:700;font-size:12px;color:#111}
 .vs-note{font-size:12px;color:#6b7785;margin:8px 0 0}
+.vs-wrap [hidden]{display:none!important}
+.vs-ocultar{display:block;margin:10px 0 0 auto;font:inherit;font-size:13px;padding:6px 12px;border:1px solid #d9dee5;background:#f7f9fb;border-radius:6px;cursor:pointer}
+.vs-mini button{width:100%;font:inherit;padding:8px;border:1px solid #d9dee5;background:#f7f9fb;border-radius:8px;cursor:pointer;color:#1d2630}
 .vs-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
 .vs-form label{font-size:12px;color:#6b7785;display:flex;flex-direction:column;gap:3px;min-width:0}
 .vs-form input,.vs-form select,.vs-form textarea{font:inherit;color:#1d2630;padding:6px;border:1px solid #d9dee5;border-radius:6px;background:#fff;min-width:0;width:100%}
@@ -169,8 +173,12 @@
 
     host.innerHTML = `<div class="vs-wrap">
       <h4>Vista de resistencia</h4>
-      <div class="vs-nav"><button type="button" data-vs="prev" aria-label="Semana anterior">‹</button><b data-vs="tit"></b><button type="button" data-vs="next" aria-label="Semana siguiente">›</button></div>
-      <div class="vs-scroll"><div class="vs-week" data-vs="semana"></div></div>
+      <div data-vs="calbox">
+        <div class="vs-nav"><button type="button" data-vs="prev" aria-label="Semana anterior">‹</button><b data-vs="tit"></b><button type="button" data-vs="next" aria-label="Semana siguiente">›</button></div>
+        <div class="vs-scroll"><div class="vs-week" data-vs="semana"></div></div>
+        <button type="button" class="vs-ocultar" data-vs="ocultar">▲ Ocultar calendario</button>
+      </div>
+      <div class="vs-mini" data-vs="mini"><button type="button" data-vs="ver">📅 Ver calendario de resistencia ▼</button></div>
       <div class="vs-det" data-vs="det"></div></div>`;
 
     const pintarSemana = () => {
@@ -282,6 +290,13 @@
 
     host.querySelector('[data-vs="prev"]').onclick = () => { st.semana = sumarDias(st.semana, -7); pintarSemana(); };
     host.querySelector('[data-vs="next"]').onclick = () => { st.semana = sumarDias(st.semana, 7); pintarSemana(); };
+    const aplicarOculto = () => {
+      host.querySelector('[data-vs="calbox"]').hidden = OCULTO;
+      host.querySelector('[data-vs="mini"]').hidden = !OCULTO;
+    };
+    host.querySelector('[data-vs="ocultar"]').onclick = () => { OCULTO = true; aplicarOculto(); };
+    host.querySelector('[data-vs="ver"]').onclick = () => { OCULTO = false; aplicarOculto(); };
+    aplicarOculto();
     pintarSemana();
     pintarDetalle();
   }
