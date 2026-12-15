@@ -2167,7 +2167,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       try{
         const at=await db("GET","atletas",`?user_id=eq.${clienteId}&select=nombre`).catch(()=>[]);
         const fuerza=todas.filter(s=>!esCarrera(s)&&(s.bloques||[]).length);
-        ATLExportarFuerza.descargar(fuerza,(at[0]&&at[0].nombre)||"");
+        await ATLExportarFuerza.descargar(fuerza,(at[0]&&at[0].nombre)||"");
       }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
     });
     const vistaRes=cont.querySelector("[data-vista-res]");
