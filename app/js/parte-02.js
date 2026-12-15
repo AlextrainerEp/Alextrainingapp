@@ -2776,11 +2776,18 @@ async function tabEntrenos(host="#tab"){
   const hoyIso=isoLocal(new Date());
   const prox=ses.map(s=>({s,d:parseFecha(s.fecha)})).filter(x=>x.d&&isoLocal(x.d)>=hoyIso).sort((a,b)=>a.d-b.d)[0];
   const resumen=`<div class="resumen"><div><b>${ses.length}</b><small>pendientes</small></div><div><b>${hechas}</b><small>completadas</small></div><div><b>${prox?String(prox.d.getDate()).padStart(2,"0")+"/"+String(prox.d.getMonth()+1).padStart(2,"0"):"—"}</b><small>próximo entreno</small></div></div>`;
-  $(host).innerHTML=resumen+(ses.length
+  const btnFuerza=todas.some(s=>!esCarrera(s)&&(s.bloques||[]).length)?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':"";
+  $(host).innerHTML=resumen+btnFuerza+(ses.length
     ? ses.map(s=>`<details class="card sesion${hecho(s)?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
         ${sesionHTML(s,true)}
         <div class="row"><button data-save="${s.id}">Guardar registro</button><span class="muted" data-st="${s.id}"></span></div></details>`).join("")
     : `<p class="muted">No tienes entrenamientos pendientes. Los completados están en el Historial.</p>`);
+  document.querySelector("[data-xlsx-fuerza]")?.addEventListener("click",async()=>{
+    try{
+      const at=await db("GET","atletas",`?user_id=eq.${S.user.id}&select=nombre`).catch(()=>[]);
+      await ATLExportarFuerza.descargar(todas.filter(s=>!esCarrera(s)&&(s.bloques||[]).length),(at[0]&&at[0].nombre)||"");
+    }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
+  });
   document.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
     const id=b.dataset.save;
     const st=document.querySelector(`[data-st="${id}"]`);
