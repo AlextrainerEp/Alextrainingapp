@@ -144,17 +144,8 @@
 .vs-zona{display:inline-block;min-width:32px;text-align:center;border-radius:4px;padding:1px 6px;font-weight:700;font-size:12px;color:#111}
 .vs-note{font-size:12px;color:#6b7785;margin:8px 0 0}
 .vs-wrap [hidden]{display:none!important}
-.vs-explica{margin:6px 0 10px;padding:10px 12px;border-radius:8px;background:#f7f9fb;border:1px solid #d9dee5}
-.vs-explica h4{margin:0 0 4px}
-.vs-explica p{margin:0;white-space:pre-line;line-height:1.45}
 .vs-ocultar{display:block;margin:10px 0 0 auto;font:inherit;font-size:13px;padding:6px 12px;border:1px solid #d9dee5;background:#f7f9fb;border-radius:6px;cursor:pointer}
-.vs-mini-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.vs-mini-day{min-width:0;text-align:center;font-size:12px;padding:4px 2px;border-radius:6px;background:#f7f9fb}
-.vs-mini-day.hoy{outline:1px solid #1155cc}
-.vs-mini-day .dn{color:#6b7785;font-size:11px}
-.vs-mini-day .dd{font-weight:700}
-.vs-mini-card{display:block;width:100%;margin-top:4px;height:8px;padding:0;border:0;border-radius:4px;cursor:pointer}
-.vs-mini-card:hover{filter:brightness(.9)}
+.vs-mini button{width:100%;font:inherit;padding:8px;border:1px solid #d9dee5;background:#f7f9fb;border-radius:8px;cursor:pointer;color:#1d2630}
 .vs-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
 .vs-form label{font-size:12px;color:#6b7785;display:flex;flex-direction:column;gap:3px;min-width:0}
 .vs-form input,.vs-form select,.vs-form textarea{font:inherit;color:#1d2630;padding:6px;border:1px solid #d9dee5;border-radius:6px;background:#fff;min-width:0;width:100%}
@@ -187,7 +178,7 @@
         <div class="vs-scroll"><div class="vs-week" data-vs="semana"></div></div>
         <button type="button" class="vs-ocultar" data-vs="ocultar">▲ Ocultar calendario</button>
       </div>
-      <div class="vs-mini" data-vs="mini"><div class="vs-mini-week" data-vs="minisem"></div></div>
+      <div class="vs-mini" data-vs="mini"><button type="button" data-vs="ver">📅 Ver calendario de resistencia ▼</button></div>
       <div class="vs-det" data-vs="det"></div></div>`;
 
     const pintarSemana = () => {
@@ -209,31 +200,6 @@
           b.setAttribute('aria-label', `${titulo(s)}, ${Math.round(t.min)} minutos`);
           b.innerHTML = `<div class="t">${esc(titulo(s))}</div><div class="m">${Math.round(t.min)} min${t.km ? ' · ' + t.km + ' km' : ''}</div>`;
           b.onclick = () => { st.sel = s.id; pintarSemana(); pintarDetalle(); };
-          dia.appendChild(b);
-        });
-        cont.appendChild(dia);
-      }
-      pintarMini();
-    };
-
-    // Modo oculto: solo los días de la semana; las sesiones de resistencia abren el calendario
-    const pintarMini = () => {
-      const cont = host.querySelector('[data-vs="minisem"]');
-      const ini = st.semana;
-      cont.innerHTML = '';
-      for (let i = 0; i < 7; i++) {
-        const d = sumarDias(ini, i), di = iso(d);
-        const dia = document.createElement('div');
-        dia.className = 'vs-mini-day' + (di === hoyIso ? ' hoy' : '');
-        dia.innerHTML = `<div class="dn">${DIAS[i]}</div><div class="dd">${d.getDate()}</div>`;
-        lista.filter(s => s.fecha === di).forEach(s => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'vs-mini-card';
-          b.style.background = TIPO_COL[s.tipo] || TIPO_COL.otro;
-          b.setAttribute('aria-label', `Abrir calendario: ${titulo(s)}`);
-          b.title = titulo(s);
-          b.onclick = () => { st.sel = s.id; OCULTO = false; aplicarOculto(); pintarSemana(); pintarDetalle(); };
           dia.appendChild(b);
         });
         cont.appendChild(dia);
@@ -266,7 +232,6 @@
       det.innerHTML = `
         <h3>${esc(titulo(s))}</h3>
         <p class="vs-meta"><span style="color:${color};font-weight:700">${esc(TIPO_NOM[s.tipo] || 'Resistencia')}</span> · ${s.fecha.split('-').reverse().join('/')} · ${estadoTxt(s)}</p>
-        ${extra ? `<div class="vs-explica"><h4>Explicación del entrenamiento</h4><p>${esc(extra)}</p></div>` : ''}
         <div class="vs-stats">
           <div class="vs-stat"><b>${Math.round(t.min)}</b><span>min planificados</span></div>
           <div class="vs-stat"><b>${t.km ? t.km : '—'}</b><span>km planificados</span></div>
@@ -283,6 +248,7 @@
         ${t.pasos.length ? `<div class="vs-scroll"><table class="vs-table">
           <thead><tr><th>Nº</th><th>Paso</th><th>Duración</th><th>Zona</th><th>Ritmo objetivo</th><th>FC</th></tr></thead>
           <tbody>${filas}</tbody></table></div>` : '<p class="vs-meta">Esta sesión no tiene pasos detallados.</p>'}
+        ${extra ? `<p class="vs-note">${esc(extra)}</p>` : ''}
         ${cronometrados.length < t.pasos.length ? '<p class="vs-note">Los pasos en km no tienen tiempo fijo, así que no aparecen en la barra.</p>' : ''}
         ${formRegistro(s)}`;
 
@@ -327,9 +293,9 @@
     const aplicarOculto = () => {
       host.querySelector('[data-vs="calbox"]').hidden = OCULTO;
       host.querySelector('[data-vs="mini"]').hidden = !OCULTO;
-      host.querySelector('[data-vs="det"]').hidden = OCULTO;
     };
     host.querySelector('[data-vs="ocultar"]').onclick = () => { OCULTO = true; aplicarOculto(); };
+    host.querySelector('[data-vs="ver"]').onclick = () => { OCULTO = false; aplicarOculto(); };
     aplicarOculto();
     pintarSemana();
     pintarDetalle();
