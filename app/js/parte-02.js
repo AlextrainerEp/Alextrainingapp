@@ -1961,6 +1961,17 @@ function listaConMicro(items,pintarFila){
   let previo="";
   return items.map(({s,d})=>{const m=limpiaMicro(s.microciclo);const cab=m&&m!==previo?`<div class="micro-cab">Microciclo ${esc(m)}</div>`:"";previo=m;return cab+pintarFila(s,d)}).join("");
 }
+// Descarga de la ficha de fuerza (Excel con el diseño del modelo), para el entrenador y para el entrenado
+const fuerzaDescargables=ses=>(ses||[]).filter(s=>!esCarrera(s)&&(s.bloques||[]).length);
+const botonFuerza=ses=>fuerzaDescargables(ses).length?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':"";
+async function enlazarFuerza(cont,ses,clienteId){
+  cont.querySelectorAll("[data-xlsx-fuerza]").forEach(b=>b.onclick=async()=>{
+    try{
+      const at=await db("GET","atletas",`?user_id=eq.${clienteId}&select=nombre`).catch(()=>[]);
+      await ATLExportarFuerza.descargar(fuerzaDescargables(ses),(at[0]&&at[0].nombre)||"");
+    }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
+  });
+}
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
@@ -2154,6 +2165,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
           <div class="msg" id="bMsg"></div></div>`:""}`:""}
       ${admin&&carreraF.length?`<div class="card conv-bar"><span>🏃 Hay <b>${carreraF.length}</b> sesión(es) de carrera/trail guardadas como fuerza${carreraConReg?` (${carreraConReg} ya registradas por el cliente se quedan como están)`:""}.</span><button class="gold" data-convertir>Pasarlas a Resistencia</button></div>`:""}
       ${admin?`<div class="row res-acceso"><button class="sec" data-vercarga>📈 Ver carga de entrenamiento de este atleta</button></div>`:""}
+      ${botonFuerza(todas)}
       <div class="resumen resumen-click"><div data-lista="pend" class="${listaVer==="pend"?"on":""}"><b>${pend}</b><small>pendientes</small></div><div data-lista="hechas" class="${listaVer==="hechas"?"on":""}"><b>${hechas}</b><small>completadas</small></div><div><b>${proxTxt}</b><small>próximo entreno</small></div></div>
       ${listaVer?panelLista(listaVer):""}
       ${CAL_OCULTO&&!modoSel?`<div class="cal-wrap card cal-mini">
@@ -2170,6 +2182,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
       ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):(microPorId.has(s.id)?`<p class="micro-cab">Microciclo ${microPorId.get(s.id)+ajusteMicro}</p>`:"")+tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
+    enlazarFuerza(cont,todas,clienteId);
     if(cont.querySelector("[data-prev]")){
       cont.querySelector("[data-prev]").onclick=()=>{mes=new Date(y,mo-1,1);pintar()};
       cont.querySelector("[data-next]").onclick=()=>{mes=new Date(y,mo+1,1);pintar()};
@@ -2766,11 +2779,12 @@ async function tabEntrenos(host="#tab"){
   const hoyIso=isoLocal(new Date());
   const prox=ses.map(s=>({s,d:parseFecha(s.fecha)})).filter(x=>x.d&&isoLocal(x.d)>=hoyIso).sort((a,b)=>a.d-b.d)[0];
   const resumen=`<div class="resumen"><div><b>${ses.length}</b><small>pendientes</small></div><div><b>${hechas}</b><small>completadas</small></div><div><b>${prox?String(prox.d.getDate()).padStart(2,"0")+"/"+String(prox.d.getMonth()+1).padStart(2,"0"):"—"}</b><small>próximo entreno</small></div></div>`;
-  $(host).innerHTML=resumen+(ses.length
+  $(host).innerHTML=resumen+botonFuerza(todas)+(ses.length
     ? ses.map(s=>`<details class="card sesion${hecho(s)?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
         ${sesionHTML(s,true)}
         <div class="row"><button data-save="${s.id}">Guardar registro</button><span class="muted" data-st="${s.id}"></span></div></details>`).join("")
     : `<p class="muted">No tienes entrenamientos pendientes. Los completados están en el Historial.</p>`);
+  await enlazarFuerza($(host),todas,S.user.id);
   document.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
     const id=b.dataset.save;
     const st=document.querySelector(`[data-st="${id}"]`);
