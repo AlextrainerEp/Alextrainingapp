@@ -193,31 +193,19 @@
     return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
   }
 
-  /**
-   * Microciclo de cada sesión hecha: cada entrenamiento tiene su propio contador, en orden de marcado.
-   * La 1.ª vez que se hace es microciclo 1, la 2.ª vez microciclo 2, etc.
-   * Devuelve [{s, n}] en orden de marcado.
-   */
-  /** Número de microciclo de una sesión (columna microciclo: la pone la plantilla o el entrenador). null si no tiene. */
-  function microcicloDe(s) {
-    const txt = String(s && s.microciclo != null ? s.microciclo : '').replace(/^\s*microciclo\s*/i, '');
-    const m = txt.match(/\d+/);
-    return m ? parseInt(m[0], 10) : null;
-  }
-
-  /** Microciclo de cada sesión que lo tiene, en orden de fecha. Devuelve [{s, n}]. */
-  function microciclosPorSesion(sesiones) {
-    return (sesiones || [])
-      .filter(s => s && microcicloDe(s) !== null)
-      .map(s => ({ s, n: microcicloDe(s), iso: fechaIso(s.fecha) || '' }))
-      .sort((a, b) => a.iso.localeCompare(b.iso))
-      .map(({ s, n }) => ({ s, n }));
-  }
-
-  /** Microciclos vividos: el mayor número de microciclo de las sesiones ya hechas. */
   function contarMicrociclos(sesiones) {
-    const hechas = (sesiones || []).filter(s => s && s.hecha_at);
-    return { microciclos: hechas.reduce((m, s) => Math.max(m, microcicloDe(s) ?? 0), 0) };
+    // Solo cuentan las sesiones hechas, en el orden en que se marcaron como hechas.
+    const orden = (sesiones || [])
+      .filter(s => s && s.hecha_at)
+      .sort((a, b) => String(a.hecha_at).localeCompare(String(b.hecha_at)));
+    const norm = t => String(t ?? '').trim().toLowerCase();
+    let microciclos = 0, actual = null;
+    for (const s of orden) {
+      const t = norm(s.titulo);
+      if (actual === null || actual.has(t)) { microciclos++; actual = new Set(); }
+      actual.add(t);
+    }
+    return { microciclos };
   }
 
   /**
@@ -245,7 +233,7 @@
     return decidir({ rpe, reps: repsRealizadas({ reps }), rango: rangoReps(rep), kg, paso, descarga, bloqueo });
   }
 
-  const API = { microcicloDe, esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, microciclosPorSesion, fechaIso, proponer, ultimaVez, esPrincipal };
+  const API = { esfuerzoRPE, rangoReps, repsRealizadas, kgDeInt, ajustarInt, decidir, esquemaReps, decidirEsquema, contarMicrociclos, fechaIso, proponer, ultimaVez, esPrincipal };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.ATLProgresion = API;
 })(typeof window !== 'undefined' ? window : globalThis);

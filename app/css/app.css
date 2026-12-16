@@ -923,6 +923,3 @@ html.oscuro .micro-cab{color:#d8b45a}
 
 /* Superseries: barra fina entre grupos de letra (A1+A2 | B1+B2…) */
 html.oscuro .grow.xr2.sep,html.oscuro .grow.xp.sep{border-top-color:#d8b45a}
-
-/* Microciclo junto al título de una sesión de fuerza */
-.micro-tag{font-size:12px;font-weight:600;color:#c9a54a;letter-spacing:.02em}
