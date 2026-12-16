@@ -452,15 +452,6 @@ html.oscuro .stat{background:rgba(43,49,55,.55)}
 .cal-mini .sec{flex:0 0 auto;min-width:44px;font-size:20px;line-height:1;padding:8px 12px;margin:0}
 .cal-mini-ver{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:6px 8px;background:rgba(255,255,255,.85);border:1px solid #bbb;border-radius:8px;color:#1d1f21;cursor:pointer;font-size:15px}
 .cal-mini-ver span{font-size:12px;color:#666}
-.cal-mini-sem{gap:4px}
-.cal-mini-semana{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.cal-mini-dia{min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;border-radius:8px;background:rgba(255,255,255,.85);border:1px solid #ddd;font-size:11px}
-.cal-mini-dia span{color:#666}
-.cal-mini-dia b{font-size:14px}
-.cal-mini-dia.hoy{border-color:#1155cc}
-.cal-mini-dia.sel{box-shadow:inset 0 0 0 2px #1155cc}
-.cal-mini-chip{display:block;width:100%;height:12px;border:0;border-radius:4px;padding:0;cursor:pointer}
-.cal-mini-chip.ok{opacity:.6}
 .cal-ocultar{display:block;margin:10px 0 0 auto;font-size:13px;padding:6px 12px}
 .dia-tit{scroll-margin-top:100px}
 /* Móvil en horizontal o pantallas bajas: el calendario completo no se queda fijo tapando el entreno */
