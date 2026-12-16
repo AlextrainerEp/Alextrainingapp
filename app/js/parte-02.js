@@ -1964,9 +1964,17 @@ function listaConMicro(items,pintarFila){
 async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=null,avisoIni=""){
   if(clienteId===S.user.id) await cicloSeguro();
   const [todas,resis]=await Promise.all([db("GET","sesiones",`?cliente_id=eq.${clienteId}&order=created_at.desc&select=*`),sesionesResistencia(clienteId)]);
-  // Microciclo de cada sesión: el que trae la plantilla (o el que puso el entrenador en el editor de la sesión)
+  // Microciclo de cada sesión de fuerza hecha: en orden de marcado (un entrenamiento repetido abre microciclo nuevo)
+  let ajusteMicro=0;
   const microPorId=new Map();
-  ATLProgresion.microciclosPorSesion(todas).forEach(({s,n})=>microPorId.set(s.id, n));
+  try{
+    const at=(await db("GET","atletas",`?id=eq.${clienteId}&select=microciclos_ajuste`))[0]||{};
+    ajusteMicro=at.microciclos_ajuste||0;
+  }catch(e){}
+  {
+    const hechas=todas.filter(s=>s.hecha_at).sort((a,b)=>String(a.hecha_at).localeCompare(String(b.hecha_at)));
+    hechas.forEach((s,i)=>microPorId.set(s.id, ATLProgresion.contarMicrociclos(hechas.slice(0,i+1)).microciclos));
+  }
   let zonasRes=[];
   if(admin){try{const [pf]=await db("GET","perfiles",`?id=eq.${clienteId}&select=modulos`);RES_ACTIVA=modulosDe(pf).includes("resistencia")}catch(e){RES_ACTIVA=false}}
   if(resis.length){try{zonasRes=await db("GET","zonas",`?atleta_id=eq.${resis[0].atleta_id}&select=*`)}catch(e){}}
@@ -2026,7 +2034,7 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
     return `<div class="card lista-panel"><div class="row" style="justify-content:space-between"><h3>${quiere?"✅ Entrenos realizados":"⏳ Entrenos pendientes"} (${items.length})</h3><button class="sec" data-cerrarlista>✕</button></div>${filas||`<p class="muted">${quiere?"Todavía no hay entrenos realizados.":"No quedan entrenos pendientes."}</p>`}</div>`;
   };
 
-  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}${microPorId.get(s.id)?` <small class="micro-tag">· Microciclo ${microPorId.get(s.id)}</small>`:""}</h3></summary>
+  const tarjeta=(s,abierta)=>{const ed=admin&&editando.has(String(s.id));return `<div class="ses-grupo"><details class="card sesion${hecho(s)?" hecha":""}${ed?" editando":""}" data-sid="${s.id}"${(abierta||String(s.id)===abrirId)?" open":""}><summary class="dia-sum" data-arr="${s.id}">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
       ${admin?(ed?`<div class="row e-modos ses-barra"><button class="gold" data-edtxt="${s.id}">✏️ Editar como texto</button><button class="sec" data-ed="${s.id}">▦ Editar en tabla</button><button class="sec" data-copses="${s.id}">📋 Copiar sesión</button><button class="sec" data-pegses="${s.id}">📥 Pegar sesión</button><span class="muted" data-bst="${s.id}"></span></div>`:`<div class="row e-modos ses-barra"><button class="gold" data-editar="${s.id}">✏️ Editar</button><button class="sec" data-copses="${s.id}">📋 Copiar</button><span class="muted" data-bst="${s.id}"></span></div>`):""}
       ${sesionHTML(s,true,true,ed,admin)}
       <div class="row"><button data-save="${s.id}">${admin?"Guardar cambios":"Guardar registro"}</button>${admin?`${ed?`<button class="sec" data-cerrar="${s.id}">✔ Cerrar edición</button>`:""}<button class="danger" data-del="${s.id}">Borrar</button>`:""}<span class="muted" data-st="${s.id}"></span></div>
@@ -2158,27 +2166,9 @@ async function tabEntrenosCal(host="#sub",clienteId=S.user.id,admin=false,irA=nu
         ${resLeyenda(resis)}
         ${modoSel?"":`<button class="sec cal-ocultar" data-calocultar>▲ Ocultar calendario</button>`}
       </div>`}
-      ${todas.some(s=>!esCarrera(s)&&(s.bloques||[]).length)?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':""}
-      ${resis.length?'<div data-vista-res></div>':""}
       <h2 class="dia-tit">${+ad} de ${MESES_CAL[+am-1]}</h2>
-      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
+      ${delDia.length?delDia.map(s=>s._res?resTarjeta(s,admin,zonasRes,abrirId==="r:"+String(s.id),verSet.has("r:"+String(s.id))):(microPorId.has(s.id)?`<p class="micro-cab">Microciclo ${microPorId.get(s.id)+ajusteMicro}</p>`:"")+tarjeta(s,false)).join(""):'<p class="muted">Día sin entrenamiento. Toca otro día del calendario.</p>'}
       ${sinFecha.length?`<details class="card"><summary><b>Sin fecha (${sinFecha.length})</b></summary>${sinFecha.map(s=>tarjeta(s,false)).join("")}</details>`:""}`;
-    cont.querySelectorAll("[data-xlsx-fuerza]").forEach(b=>b.onclick=async()=>{
-      try{
-        const at=await db("GET","atletas",`?user_id=eq.${clienteId}&select=nombre`).catch(()=>[]);
-        const fuerza=todas.filter(s=>!esCarrera(s)&&(s.bloques||[]).length);
-        await ATLExportarFuerza.descargar(fuerza,(at[0]&&at[0].nombre)||"");
-      }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
-    });
-    const vistaRes=cont.querySelector("[data-vista-res]");
-    if(vistaRes&&window.ATLVistaSesion) ATLVistaSesion.montar(vistaRes,resis,zonasRes,{fecha:diaSel,
-      guardar:async(id,cambios,fecha)=>{
-        const pr=resis.find(x=>String(x.id)===String(id))||{};
-        const filas=await db("PATCH","sesiones_planificadas",`?id=eq.${id}`,cambios,"return=representation");
-        if(!filas||!filas.length) throw new Error("No se ha guardado: el servidor no ha aceptado el cambio (permisos o sesión no encontrada). Avisa a tu entrenador.");
-        if(!admin&&cambios.estado==="hecha") mostrarMotivacion(motivarCompletado({tipo:"resis",rpe:cambios.rpe,km:cambios.km_reales,ses:resPartes(pr)[0]}));
-        await tabEntrenosCal(host,clienteId,admin,fecha,admin?"Sesión guardada":(cambios.estado==="hecha"?"¡Bien hecho! Sesión registrada ✓":"Guardado ✓"));
-      }});
     const irTitulo=()=>{const t=cont.querySelector(".dia-tit");if(t)t.scrollIntoView({block:"start",behavior:"smooth"})};
     if(cont.querySelector("[data-prev]")){
       cont.querySelector("[data-prev]").onclick=()=>{mes=new Date(y,mo-1,1);pintar()};
@@ -2776,18 +2766,11 @@ async function tabEntrenos(host="#tab"){
   const hoyIso=isoLocal(new Date());
   const prox=ses.map(s=>({s,d:parseFecha(s.fecha)})).filter(x=>x.d&&isoLocal(x.d)>=hoyIso).sort((a,b)=>a.d-b.d)[0];
   const resumen=`<div class="resumen"><div><b>${ses.length}</b><small>pendientes</small></div><div><b>${hechas}</b><small>completadas</small></div><div><b>${prox?String(prox.d.getDate()).padStart(2,"0")+"/"+String(prox.d.getMonth()+1).padStart(2,"0"):"—"}</b><small>próximo entreno</small></div></div>`;
-  const btnFuerza=todas.some(s=>!esCarrera(s)&&(s.bloques||[]).length)?'<div class="row"><button class="sec" data-xlsx-fuerza>⬇ Descargar fuerza (Excel)</button></div>':"";
-  $(host).innerHTML=resumen+btnFuerza+(ses.length
+  $(host).innerHTML=resumen+(ses.length
     ? ses.map(s=>`<details class="card sesion${hecho(s)?" hecha":""}"><summary class="dia-sum">${badgeFecha(s)}<h3>${nombreEntreno(s)}</h3></summary>
         ${sesionHTML(s,true)}
         <div class="row"><button data-save="${s.id}">Guardar registro</button><span class="muted" data-st="${s.id}"></span></div></details>`).join("")
     : `<p class="muted">No tienes entrenamientos pendientes. Los completados están en el Historial.</p>`);
-  document.querySelector("[data-xlsx-fuerza]")?.addEventListener("click",async()=>{
-    try{
-      const at=await db("GET","atletas",`?user_id=eq.${S.user.id}&select=nombre`).catch(()=>[]);
-      await ATLExportarFuerza.descargar(todas.filter(s=>!esCarrera(s)&&(s.bloques||[]).length),(at[0]&&at[0].nombre)||"");
-    }catch(e){alert("No se ha podido exportar: "+(e&&e.message?e.message:e))}
-  });
   document.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
     const id=b.dataset.save;
     const st=document.querySelector(`[data-st="${id}"]`);
