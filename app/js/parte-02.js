@@ -670,7 +670,7 @@ function sesionHTML(s,editable,conLeyenda=editable,plan=false,verCarga=false){
       if(plan){
         const hecho=[r.rir!==undefined&&r.rir!==""?`RIR ${esc(String(r.rir).replace(".",","))}`:"",r.rpe!==undefined&&r.rpe!==""?`RPE ${esc(String(r.rpe).replace(".",","))}`:""].filter(Boolean).join(" · ");
         return `<div class="grow xp${sep}">
-      <div class="gname">${e.cod?`<b>${esc(e.cod)}</b> `:""}<input class="pl pl-ej" data-pk="${k}" data-pf="ej" value="${esc(e.ej)}" placeholder="Ejercicio">${btnVideoMini(e)}</div>
+      <div class="gname">${e.cod?`<b>${esc(e.cod)}</b> `:""}<input class="pl pl-ej" data-pk="${k}" data-pf="ej" value="${esc(e.ej)}" placeholder="Ejercicio (escribe para buscar en la biblioteca)" autocomplete="off"><input type="hidden" data-pk="${k}" data-pf="id3d" value="${esc(e.id3d)}">${btnVideoMini(e)}</div>
       <div class="xpg">
         <div class="xf"><i>Series</i><input class="pl" data-pk="${k}" data-pf="ser" value="${esc(e.ser)}"></div>
         <div class="xf"><i>Reps</i><input class="pl" data-pk="${k}" data-pf="rep" value="${esc(e.rep)}"></div>
@@ -872,6 +872,55 @@ function repasoVideosImport(lote){
     };
   });
 }
+// ---- Biblioteca al editar una sesión: al escribir en «Ejercicio» salen los de la biblioteca ----
+(function(){
+  let caja=null, campo=null;
+  const cerrar=()=>{if(caja){caja.remove();caja=null}};
+  const hermano=(inp,f)=>inp.closest(".grow")?.querySelector(`[data-pk="${inp.dataset.pk}"][data-pf="${f}"]`);
+  function mostrar(inp){
+    campo=inp; const q=norm(inp.value), pal=q.split(/\s+/).filter(Boolean);
+    const hit=pal.length?fuenteBib().map((b,i)=>({b,i,t:norm([b.nombre,b.categoria,b.musculos,(b.alias||[]).join(" ")].join(" "))}))
+      .filter(x=>pal.every(w=>x.t.includes(w)))
+      .sort((a,b)=>(norm(a.b.nombre).startsWith(q)?0:1)-(norm(b.b.nombre).startsWith(q)?0:1)||(b.b.video?1:0)-(a.b.video?1:0)||String(a.b.nombre).localeCompare(String(b.b.nombre),"es")).slice(0,12):[];
+    const exacto=fuenteBib().some(b=>claveEj(b.nombre)===claveEj(inp.value));
+    if(!caja){caja=document.createElement("div");caja.className="bib-ac";document.body.appendChild(caja)}
+    const r=inp.getBoundingClientRect();
+    Object.assign(caja.style,{position:"absolute",left:(r.left+scrollX)+"px",top:(r.bottom+scrollY+2)+"px",width:Math.max(r.width,300)+"px",zIndex:9999,background:"#fff",color:"#1d1f21",border:"1px solid #bbb",borderRadius:"8px",maxHeight:"300px",overflow:"auto",boxShadow:"0 6px 20px rgba(0,0,0,.3)",fontSize:"14px"});
+    const op="display:block;width:100%;text-align:left;background:#fff;color:#1d1f21;border:0;border-bottom:1px solid #eee;padding:8px 10px;cursor:pointer;font-size:14px";
+    caja.innerHTML=(hit.length?hit.map(x=>`<button type="button" data-acb="${x.i}" style="${op}">${esc(x.b.nombre)} <small style="color:#777">${esc(x.b.categoria||"")}${x.b.video?" · ▶ tu vídeo":""}${x.b.id_3d?" · 🧍 3D":""}</small></button>`).join(""):(pal.length?'<div style="padding:8px 10px;color:#666">No está en la biblioteca</div>':'<div style="padding:8px 10px;color:#666">Escribe para buscar (ej. sentadilla)</div>'))
+      +(inp.value.trim()&&!exacto?`<button type="button" data-acnuevo style="${op};background:#fff8e1;font-weight:700">＋ Añadir «${esc(inp.value.trim())}» a mi biblioteca${urlVideoCampo(inp)?" con su vídeo":" (pega antes el vídeo abajo si lo tienes)"}</button>`:"");
+  }
+  const urlVideoCampo=inp=>{const v=hermano(inp,"video");return v?urlVideo(v.value):""};
+  document.addEventListener("focusin",ev=>{const i=ev.target.closest&&ev.target.closest(".pl-ej");if(!i){if(caja&&!caja.contains(ev.target)&&!(campo&&ev.target===hermano(campo,"video")))cerrar();return}if(!BIB.length)cargarBiblioteca().then(()=>{if(campo===i)mostrar(i)});mostrar(i)});
+  document.addEventListener("input",ev=>{
+    const i=ev.target.closest&&ev.target.closest(".pl-ej");
+    if(i){const h=hermano(i,"id3d");if(h)h.value="";mostrar(i);return}
+    const v=ev.target.closest&&ev.target.closest(".pl-vid");
+    if(v&&caja&&campo&&hermano(campo,"video")===v)mostrar(campo);
+  });
+  document.addEventListener("mousedown",ev=>{if(caja&&!caja.contains(ev.target)&&ev.target!==campo)cerrar()});
+  document.addEventListener("keydown",ev=>{if(ev.key==="Escape")cerrar()});
+  document.addEventListener("click",async ev=>{
+    if(!caja||!caja.contains(ev.target)||!campo)return;
+    const inp=campo, b=ev.target.closest("[data-acb]");
+    if(b){
+      const lib=fuenteBib()[+b.dataset.acb]; if(!lib)return;
+      inp.value=lib.nombre;
+      const v=hermano(inp,"video"); if(v&&lib.video) v.value=lib.video;
+      const h=hermano(inp,"id3d"); if(h) h.value=lib.id_3d||"";
+      cerrar(); return;
+    }
+    if(ev.target.closest("[data-acnuevo]")){
+      const nombre=inp.value.trim(), video=urlVideoCampo(inp);
+      try{
+        const r=await db("POST","biblioteca","",{nombre,video:video||null},"return=representation");
+        BIB.push((r&&r[0])||{nombre,video}); cerrar();
+        alert(`«${nombre}» guardado en tu biblioteca${video?" con su vídeo":""}. Recuerda pulsar «Guardar cambios» en la sesión.`);
+      }catch(e){alert("No se pudo guardar en la biblioteca: "+e.message)}
+    }
+  });
+  addEventListener("scroll",()=>{if(caja&&campo)mostrar(campo)},true);
+})();
 // Rellena los desplegables de biblioteca sin tocar el resto del formulario
 function rellenarBib(ov){
   ov.querySelectorAll(".e-bib").forEach(sel=>{
@@ -960,7 +1009,7 @@ function abrirEditor(s,alGuardar,opc={}){
   const chipCss=on=>`border:1px solid ${on?"#c9a227":"#666"};background:${on?"#c9a227":"transparent"};color:${on?"#111":"inherit"};border-radius:16px;padding:5px 11px;font-size:13px;margin:0 6px 6px 0;cursor:pointer`;
   const chipsHTML=()=>CATS.map(c=>`<button type="button" data-bcat="${c}" style="${chipCss(c===bibCat)}">${c}</button>`).join("");
   function panelBibHTML(){
-    return `<details open style="margin:10px 0;border:1px solid #555;border-radius:10px;padding:8px 10px">
+    return `<details style="margin:10px 0;border:1px solid #555;border-radius:10px;padding:8px 10px">
       <summary style="cursor:pointer;font-weight:700">📚 Ayuda de la biblioteca</summary>
       <div id="e-bib-chips" style="margin-top:8px">${chipsHTML()}</div>
       <input id="e-bus" type="search" value="${esc(bibQ)}" placeholder="🔎 Buscar (ej. sentadilla, plancha, rotación…)" autocomplete="off" style="width:100%;margin:0 0 6px">
