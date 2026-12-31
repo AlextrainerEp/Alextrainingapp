@@ -815,6 +815,13 @@ async function cargarBiblioteca(){
   try{BIB=(await db("GET","biblioteca","?order=nombre.asc&select=*"))||[]}catch(e){BIB=[]}
   return BIB;
 }
+// Lista para el buscador: tu tabla «biblioteca» de Supabase + la biblioteca 3D fija (sale al instante aunque Supabase tarde)
+function fuenteBib(){
+  const fija=(typeof BIB3D!=="undefined"?BIB3D:[]);
+  const usados=new Set(BIB.map(b=>b.id_3d).filter(Boolean));
+  const nombres=new Set(BIB.map(b=>norm(b.nombre)));
+  return BIB.concat(fija.filter(b=>!usados.has(b.id_3d)&&!nombres.has(norm(b.nombre))));
+}
 // Rellena los desplegables de biblioteca sin tocar el resto del formulario
 function rellenarBib(ov){
   ov.querySelectorAll(".e-bib").forEach(sel=>{
@@ -950,9 +957,8 @@ function abrirEditor(s,alGuardar,opc={}){
     if(ev.target.id!=="e-bus")return;
     const r=ov.querySelector("#e-bus-r"),q=norm(ev.target.value);
     if(!q){r.style.display="none";r.innerHTML="";return}
-    if(!BIB.length){r.innerHTML='<div style="padding:10px;color:#666">Cargando la biblioteca…</div>';r.style.display="block";return}
     const pal=q.split(/\s+/).filter(Boolean);
-    const hit=BIB.map((b,i)=>({b,i,t:norm([b.nombre,b.categoria,b.musculos].join(" "))}))
+    const hit=fuenteBib().map((b,i)=>({b,i,t:norm([b.nombre,b.categoria,b.musculos].join(" "))}))
       .filter(x=>pal.every(w=>x.t.includes(w)))
       .sort((a,b)=>(norm(a.b.nombre).startsWith(q)?0:1)-(norm(b.b.nombre).startsWith(q)?0:1)||String(a.b.nombre).localeCompare(String(b.b.nombre),"es"))
       .slice(0,30);
@@ -989,7 +995,7 @@ function abrirEditor(s,alGuardar,opc={}){
   ov.onclick=async ev=>{
     const op=ev.target.closest(".e-bus-op");
     if(op){
-      const lib=BIB[+op.dataset.bi],t=ov.querySelector("#e-txt");
+      const lib=fuenteBib()[+op.dataset.bi],t=ov.querySelector("#e-txt");
       if(lib&&t){
         const cel=v=>String(v??"").replace(/[|\n\t]+/g," ").trim();
         const linea=["",cel(lib.nombre),"","","","","","","",cel(lib.video),cel(lib.id_3d)].join(" | ");
