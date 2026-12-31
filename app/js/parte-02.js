@@ -398,7 +398,7 @@ function normEj(e){
   // Si en la celda de reps hay texto (p. ej. "8/6/6 lastre 10kg 2 primeras"), ese texto va a Intensidad
   const m=String(rep).match(/^(\d[\d\s+\/\-–.,"']*?)\s+([A-Za-zÁÉÍÓÚáéíóúñÑ].*)$/);
   if(m){rep=m[1].trim();int=[m[2].trim(),String(int).trim()].filter(Boolean).join(" · ")}
-  const o={cod:e.cod??e.codigo??"",ej:e.ej??e.ejercicio??"",ser:e.ser??e.series??"",rep,int,rpe:e.rpe??e.rpe_objetivo??"",rir:e.rir??e.rir_objetivo??"",prog:e.prog??e.progresion??"",nota:e.nota??"",video:e.video??"",sup:e.sup??""};
+  const o={cod:e.cod??e.codigo??"",ej:e.ej??e.ejercicio??"",ser:e.ser??e.series??"",rep,int,rpe:e.rpe??e.rpe_objetivo??"",rir:e.rir??e.rir_objetivo??"",prog:e.prog??e.progresion??"",nota:e.nota??"",video:e.video??"",id3d:e.id3d??"",sup:e.sup??""};
   return repartirEj(o);
 }
 // "Sentadilla goblet 10kg RIR 2-3" → Ejercicio: Sentadilla goblet · Intensidad: 10 kg · RIR obj.: 2-3
@@ -570,20 +570,32 @@ function urlVideo(u){
   if(!/^https?:\/\//i.test(u)) u="https://"+u;
   return /^https?:\/\/[^\s]+$/i.test(u)?u:"";
 }
-function btnVideo(e){
-  const u=urlVideo(e.video);
-  return u?`<a class="vid" href="${esc(u)}" target="_blank" rel="noopener">▶ Video explicativo</a>`:`<span class="vid vid-no">Sin vídeo</span>`;
+// Biblioteca 3D en español (TalktoFit 3D Exercises, MIT, Mustafa Cihat Aykaş). Cambia solo esta línea si se cambia de dominio.
+const BASE_3D="https://alextrainerep.github.io/biblioteca-3d/";
+function url3d(e){
+  const id=String((e&&e.id3d)||"").trim();
+  return /^[a-z0-9-]+$/i.test(id)?`${BASE_3D}?solo=1#${id}/male`:"";
 }
-// El nombre del ejercicio enlaza directamente al vídeo (si lo tiene)
+function btnVideo(e){
+  const u=urlVideo(e.video),t=url3d(e);
+  let h="";
+  if(u) h+=`<a class="vid" href="${esc(u)}" target="_blank" rel="noopener">▶ Video explicativo</a>`;
+  if(t) h+=`${h?" ":""}<a class="vid" href="${esc(t)}" target="_blank" rel="noopener">🧍 Técnica 3D</a>`;
+  return h||`<span class="vid vid-no">Sin vídeo</span>`;
+}
+// El nombre del ejercicio enlaza directamente al vídeo (si lo tiene) o, si no, a la técnica 3D
 function nombreVideo(e){
-  const u=urlVideo(e.video);
+  const u=urlVideo(e.video)||url3d(e);
   return u?`<a class="exlink" href="${esc(u)}" target="_blank" rel="noopener">${esc(e.ej)}</a>`:esc(e.ej);
 }
 // Todos los bloques tienen la misma estructura: Series, Reps, Hechas, Intensidad, RIR y RPE
 // Botón de vídeo compacto para las filas de ejercicio
 function btnVideoMini(e){
-  const u=urlVideo(e.video);
-  return u?` <a class="vid vmini" href="${esc(u)}" target="_blank" rel="noopener" title="Video explicativo">▶</a>`:` <span class="vid vid-no vmini" title="Sin vídeo">–</span>`;
+  const u=urlVideo(e.video),t=url3d(e);
+  let h="";
+  if(u) h+=` <a class="vid vmini" href="${esc(u)}" target="_blank" rel="noopener" title="Video explicativo">▶</a>`;
+  if(t) h+=` <a class="vid vmini" href="${esc(t)}" target="_blank" rel="noopener" title="Técnica 3D con correcciones">3D</a>`;
+  return h||` <span class="vid vid-no vmini" title="Sin vídeo">–</span>`;
 }
 function esSeguimiento(b){return true}
 /** Estado de la última serie: hecha, incompleta o no hecha. */
@@ -818,7 +830,7 @@ function rellenarBib(ov){
  * o por columnas separadas con | (o pegadas de Excel, con tabuladores):
  * Código | Ejercicio | Series | Reps | Intensidad | RIR | RPE | Progresión | Nota | Vídeo
  * «# Nombre» empieza un bloque. Las líneas que empiezan por // no cuentan. */
-const COLS_EJ=["cod","ej","ser","rep","int","rir","rpe","prog","nota","video"];
+const COLS_EJ=["cod","ej","ser","rep","int","rir","rpe","prog","nota","video","id3d"];
 const esCodigo=t=>/^[A-Z]{1,2}\d{0,2}[a-z]?$/i.test(String(t).trim())&&String(t).trim().length<=4;
 function lineaAEj(l){
   let cols=null;
@@ -864,7 +876,7 @@ function textoABloques(txt,bloqueInicial){
 }
 function bloquesATexto(bloques){
   const cel=v=>String(v??"").replace(/[|\n\t]+/g," ").trim();
-  return "// Código | Ejercicio | Series | Reps | Kg | RIR | RPE | Progresión | Nota | Vídeo\n"+
+  return "// Código | Ejercicio | Series | Reps | Kg | RIR | RPE | Progresión | Nota | Vídeo | 3D\n"+
     (bloques||[]).map(b=>`# ${b.nombre||"Bloque"}\n`+(b.ejercicios||[]).map(e0=>{
       const e=normEj(e0); const c=COLS_EJ.map(k=>cel(e[k]));
       while(c.length>2&&c[c.length-1]==="") c.pop();
@@ -898,6 +910,10 @@ function abrirEditor(s,alGuardar,opc={}){
       <label>Título <input id="e-tit" value="${esc(st.titulo)}"></label>
       <label>Microciclo (opcional) <input id="e-mic" value="${esc(st.microciclo)}" placeholder="ej. 2" style="max-width:160px"></label>
       <label>Fecha <span class="row" style="gap:8px"><input id="e-fe" value="${esc(st.fecha)}" placeholder="dd/mm/aaaa" style="flex:1"><input type="date" id="e-fe-d" value="${parseFecha(st.fecha)?isoLocal(parseFecha(st.fecha)):""}" style="flex:1" title="Elegir en el calendario"></span></label>
+      <div class="e-bus-w" style="position:relative;margin:10px 0">
+        <input id="e-bus" type="search" placeholder="🔎 Buscar en la biblioteca (ej. sentadilla) y pulsar para añadir a la sesión" autocomplete="off" style="width:100%;margin:0">
+        <div id="e-bus-r" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;color:#1d1f21;border:1px solid #ccc;border-radius:8px;max-height:260px;overflow:auto;box-shadow:0 6px 20px rgba(0,0,0,.25)"></div>
+      </div>
       <div class="row e-modos">
         <button class="sec" data-act="copiar">📋 Copiar sesión</button>
         <button class="sec" data-act="pegar">📥 Pegar sesión</button>
@@ -929,6 +945,20 @@ function abrirEditor(s,alGuardar,opc={}){
       <p class="muted">Si borras o añades ejercicios, los registros que ya haya hecho el cliente pueden quedar desplazados. Revísalos después.</p>`;
   rellenarBib(ov);
   };
+  // Buscador de la biblioteca: escribe «sentadilla» y salen todos los tipos; al pulsar uno se añade su línea a la sesión
+  ov.addEventListener("input",ev=>{
+    if(ev.target.id!=="e-bus")return;
+    const r=ov.querySelector("#e-bus-r"),q=norm(ev.target.value);
+    if(!q){r.style.display="none";r.innerHTML="";return}
+    if(!BIB.length){r.innerHTML='<div style="padding:10px;color:#666">Cargando la biblioteca…</div>';r.style.display="block";return}
+    const pal=q.split(/\s+/).filter(Boolean);
+    const hit=BIB.map((b,i)=>({b,i,t:norm([b.nombre,b.categoria,b.musculos].join(" "))}))
+      .filter(x=>pal.every(w=>x.t.includes(w)))
+      .sort((a,b)=>(norm(a.b.nombre).startsWith(q)?0:1)-(norm(b.b.nombre).startsWith(q)?0:1)||String(a.b.nombre).localeCompare(String(b.b.nombre),"es"))
+      .slice(0,30);
+    r.innerHTML=hit.length?hit.map(x=>`<button type="button" class="e-bus-op" data-bi="${x.i}" style="display:block;width:100%;text-align:left;background:#fff;color:#1d1f21;border:0;border-bottom:1px solid #eee;padding:9px 12px;font-size:14px;cursor:pointer">${esc(x.b.nombre)} <small style="color:#777">${esc(x.b.categoria||"")}${x.b.video?" · ▶ tu vídeo":""}${x.b.id_3d?" · 🧍 3D":""}</small></button>`).join(""):'<div style="padding:10px;color:#666">Sin resultados en la biblioteca</div>';
+    r.style.display="block";
+  });
   // Al elegir un ejercicio de la biblioteca, se copian su nombre y su enlace a la fila
   ov.onchange=ev=>{
     if(ev.target.id==="e-fe-d"&&ev.target.value){const [y,m,d]=ev.target.value.split("-");ov.querySelector("#e-fe").value=`${d}/${m}/${y}`;return}
@@ -957,6 +987,22 @@ function abrirEditor(s,alGuardar,opc={}){
     const m=ov.querySelector("#e-m");m.textContent=`Pegados ${nuevos.reduce((n,b)=>n+b.ejercicios.length,0)} ejercicios`;m.className="msg ok";
   });
   ov.onclick=async ev=>{
+    const op=ev.target.closest(".e-bus-op");
+    if(op){
+      const lib=BIB[+op.dataset.bi],t=ov.querySelector("#e-txt");
+      if(lib&&t){
+        const cel=v=>String(v??"").replace(/[|\n\t]+/g," ").trim();
+        const linea=["",cel(lib.nombre),"","","","","","","",cel(lib.video),cel(lib.id_3d)].join(" | ");
+        let pos=t.selectionStart||0; const fin=t.value.indexOf("\n",pos);
+        pos=fin<0?t.value.length:fin;
+        t.value=t.value.slice(0,pos)+(t.value.length?"\n":"")+linea+t.value.slice(pos);
+        const m=ov.querySelector("#e-m");if(m){m.textContent="Añadido: "+lib.nombre+". Completa series, reps y kg en su línea.";m.className="msg ok"}
+        const bus=ov.querySelector("#e-bus");bus.value="";
+        const r=ov.querySelector("#e-bus-r");r.style.display="none";r.innerHTML="";
+        t.focus();
+      }
+      return;
+    }
     const b=ev.target.closest("[data-act]");if(!b)return;
     const a=b.dataset.act,bi=+b.dataset.bi,ei=+b.dataset.ei;
     st=leer();
