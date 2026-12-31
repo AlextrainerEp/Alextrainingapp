@@ -355,6 +355,7 @@ html.embed .banner-mover{position:absolute!important;top:var(--modal-top,0px)!im
 .mf-card li span{color:#333}.mf-card small{color:#555}
 .mf-pie{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
 .tarjeta-fuerza{cursor:pointer}
+.mf-vid{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;padding:1px 7px;border:1px solid currentColor;border-radius:6px;text-decoration:none;color:inherit;white-space:nowrap}
 .texto-claro .tl b{font-weight:700}
 
 .motiv{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;display:none;flex-direction:column;align-items:center;gap:12px;width:min(88vw,380px);box-sizing:border-box;text-align:center;background:#2e3133;color:#fff;border-radius:16px;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.45);font-size:16px;line-height:1.45}
@@ -3527,7 +3528,10 @@ function verFuerza(s) {
   const fila = e0 => {
     const e = repartirEj({ cod: e0.cod || '', ej: e0.ej || e0.ejercicio || '', ser: e0.ser || e0.series || '', rep: e0.rep || e0.reps || '', int: e0.int || e0.intensidad || '', rpe: e0.rpe || '', rir: e0.rir || '', prog: e0.prog || '', nota: e0.nota || '' });
     const datos = [e.ser && e.rep ? `${e.ser} × ${e.rep}` : (e.ser ? e.ser + ' series' : e.rep ? e.rep + ' reps' : ''), e.int, e.rir ? 'RIR ' + e.rir : '', e.rpe ? 'RPE ' + e.rpe : ''].filter(Boolean).join(' · ');
-    return `<li><b>${e.cod ? escTxt(e.cod) + ' ' : ''}${escTxt(e.ej || e.ejercicio || '')}</b>${datos ? `<br><span>${escTxt(datos)}</span>` : ''}${e.nota ? `<br><small>📝 ${escTxt(e.nota)}</small>` : ''}${e.prog ? `<br><small>📈 ${escTxt(e.prog)}</small>` : ''}</li>`;
+    const vid = /^https?:\/\/\S+$/i.test(String(e0.video || '').trim()) ? String(e0.video).trim() : '';
+    const id3d = /^[a-z0-9-]+$/i.test(String(e0.id3d || '')) ? e0.id3d : '';
+    const enl = (vid ? ` <a class="mf-vid" href="${escTxt(vid)}" target="_blank" rel="noopener">▶ Vídeo</a>` : '') + (id3d ? ` <a class="mf-vid" href="https://alextrainerep.github.io/biblioteca-3d/?solo=1#${id3d}/male" target="_blank" rel="noopener">🧍 3D</a>` : '');
+    return `<li><b>${e.cod ? escTxt(e.cod) + ' ' : ''}${escTxt(e.ej || e.ejercicio || '')}</b>${enl}${datos ? `<br><span>${escTxt(datos)}</span>` : ''}${e.nota ? `<br><small>📝 ${escTxt(e.nota)}</small>` : ''}${e.prog ? `<br><small>📈 ${escTxt(e.prog)}</small>` : ''}</li>`;
   };
   ov.innerHTML = `<div class="mf-card"><div class="mf-tipo">🏋️ FUERZA · ${escTxt(s.fecha)}${s.estado === 'hecha' ? ' · ✓ registrada' : ''}</div><h3>${escTxt(s.titulo || 'Sesión de fuerza')}</h3>
     ${(s.bloques || []).map(b => `<div class="mf-bloque"><div class="mf-bn">${escTxt(b.nombre || '')}</div><ul>${(b.ejercicios || []).map(fila).join('')}</ul></div>`).join('')}
