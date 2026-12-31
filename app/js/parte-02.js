@@ -822,6 +822,56 @@ function fuenteBib(){
   const nombres=new Set(BIB.map(b=>norm(b.nombre)));
   return BIB.concat(fija.filter(b=>!usados.has(b.id_3d)&&!nombres.has(norm(b.nombre))));
 }
+// Clave para comparar nombres: sin tildes, mayúsculas ni signos («Cat-camel» = «Cat Camel»)
+const claveEj=t=>norm(t).replace(/[^a-z0-9ñ]+/g," ").trim();
+// Al subir un Excel: cada ejercicio que esté en la biblioteca (por nombre o por su nombre en la Caja de Herramientas)
+// recibe tu vídeo (si la fila no traía uno) y su técnica 3D. Devuelve cuántos se vincularon.
+async function vincularBiblioteca(lote){
+  if(!BIB.length) await cargarBiblioteca();
+  const mapa=new Map();
+  fuenteBib().forEach(b=>[b.nombre,...(b.alias||[])].forEach(n=>{const k=claveEj(n);if(k&&!mapa.has(k))mapa.set(k,b)}));
+  // los de tu tabla con vídeo mandan sobre la lista 3D
+  BIB.forEach(b=>{const k=claveEj(b.nombre);if(k)mapa.set(k,Object.assign({},mapa.get(k)||{},b,{id_3d:b.id_3d||(mapa.get(k)||{}).id_3d}))});
+  let n=0;
+  lote.forEach(s=>s.bloques.forEach(bl=>bl.ejercicios.forEach(e=>{
+    const b=mapa.get(claveEj(e.ej)); if(!b) return;
+    if(!e.video&&b.video) e.video=b.video;
+    if(!e.id3d&&b.id_3d) e.id3d=b.id_3d;
+    n++;
+  })));
+  return n;
+}
+// Ventana de repaso antes de subir: muestra los ejercicios sin vídeo ni 3D para pegarles un enlace (opcional)
+function repasoVideosImport(lote){
+  return new Promise(res=>{
+    const sin=new Map(); let total=0,conAlgo=0;
+    lote.forEach(s=>s.bloques.forEach(b=>b.ejercicios.forEach(e=>{total++; if(urlVideo(e.video)||e.id3d){conAlgo++;return} const k=claveEj(e.ej); if(k&&!sin.has(k)) sin.set(k,e.ej)})));
+    const ov=document.createElement("div"); ov.className="modal";
+    const filas=[...sin.entries()].map(([k,n],i)=>`<div class="row" style="gap:6px;align-items:center;border-bottom:1px solid #444;padding:6px 0;flex-wrap:wrap">
+        <span style="flex:1;min-width:180px">${esc(n)}</span>
+        <input data-rk="${esc(k)}" type="url" placeholder="Enlace del vídeo (opcional)" style="flex:1;min-width:200px;margin:0"></div>`).join("");
+    ov.innerHTML=`<div class="modal-card"><h3>Vincular con la biblioteca</h3>
+      <p>✅ <b>${conAlgo}</b> de ${total} ejercicios ya tienen vídeo o técnica 3D de la biblioteca.</p>
+      ${sin.size?`<p>Estos <b>${sin.size}</b> no están en la biblioteca. Si quieres, pega su vídeo explicativo (puedes dejarlo vacío y ponerlo más tarde):</p>
+      <div style="max-height:50vh;overflow:auto">${filas}</div>
+      <label style="display:block;margin-top:8px"><input type="checkbox" id="rv-guar" checked> Guardar en mi biblioteca los que tengan vídeo, para la próxima vez</label>`:`<p>Todos los ejercicios están vinculados.</p>`}
+      <div class="row" style="margin-top:12px"><button class="gold" id="rv-ok">Subir entreno</button><button class="sec" id="rv-no">Cancelar</button><span class="msg" id="rv-m"></span></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector("#rv-no").onclick=()=>{ov.remove();res(false)};
+    ov.querySelector("#rv-ok").onclick=async()=>{
+      const pegados=new Map();
+      ov.querySelectorAll("[data-rk]").forEach(i=>{const u=urlVideo(i.value);if(u)pegados.set(i.dataset.rk,u)});
+      lote.forEach(s=>s.bloques.forEach(b=>b.ejercicios.forEach(e=>{const u=pegados.get(claveEj(e.ej));if(u&&!e.video)e.video=u})));
+      const g=ov.querySelector("#rv-guar");
+      if(g&&g.checked&&pegados.size){
+        const filasBib=[...pegados.entries()].map(([k,u])=>({nombre:sin.get(k),video:u}));
+        try{const r=await db("POST","biblioteca","",filasBib,"return=representation");(r||filasBib).forEach(x=>BIB.push(x))}
+        catch(e){ov.querySelector("#rv-m").textContent="El entreno se sube igual, pero no se pudo guardar en la biblioteca: "+e.message;ov.querySelector("#rv-m").className="msg err";await new Promise(r=>setTimeout(r,2500))}
+      }
+      ov.remove();res(true);
+    };
+  });
+}
 // Rellena los desplegables de biblioteca sin tocar el resto del formulario
 function rellenarBib(ov){
   ov.querySelectorAll(".e-bib").forEach(sel=>{
@@ -901,6 +951,74 @@ function abrirEditor(s,alGuardar,opc={}){
   const ov=document.createElement("div");
   ov.className="modal";
   ov.innerHTML=`<div class="modal-card"><h3>Editar sesión</h3><div id="ed"></div></div>`;
+  // ---- Ayuda de la biblioteca (por bloques, con «Cambiar» y «Añadir») ----
+  const CATS=["Todos","Movilidad","Estabilidad","Core","Tren inferior","Tren superior","Saltos"];
+  let bibCat="Todos", bibQ="";
+  const catDeBloque=t=>{t=norm(t);
+    if(/movil|calent/.test(t))return "Movilidad"; if(/estabil|activac/.test(t))return "Estabilidad"; if(/core|abdom|tronco/.test(t))return "Core";
+    if(/inferior|pierna|gluteo/.test(t))return "Tren inferior"; if(/superior|torso|empuj|tracc/.test(t))return "Tren superior"; if(/salto|pliom/.test(t))return "Saltos"; return ""};
+  const chipCss=on=>`border:1px solid ${on?"#c9a227":"#666"};background:${on?"#c9a227":"transparent"};color:${on?"#111":"inherit"};border-radius:16px;padding:5px 11px;font-size:13px;margin:0 6px 6px 0;cursor:pointer`;
+  const chipsHTML=()=>CATS.map(c=>`<button type="button" data-bcat="${c}" style="${chipCss(c===bibCat)}">${c}</button>`).join("");
+  function panelBibHTML(){
+    return `<details open style="margin:10px 0;border:1px solid #555;border-radius:10px;padding:8px 10px">
+      <summary style="cursor:pointer;font-weight:700">📚 Ayuda de la biblioteca</summary>
+      <div id="e-bib-chips" style="margin-top:8px">${chipsHTML()}</div>
+      <input id="e-bus" type="search" value="${esc(bibQ)}" placeholder="🔎 Buscar (ej. sentadilla, plancha, rotación…)" autocomplete="off" style="width:100%;margin:0 0 6px">
+      <div id="e-bib-lin" class="muted" style="font-size:12px;margin-bottom:4px">Pon el cursor en la línea de un ejercicio para cambiarlo</div>
+      <div id="e-bus-r" style="max-height:240px;overflow:auto;background:#fff;color:#1d1f21;border-radius:8px"></div>
+      <details style="margin-top:8px"><summary style="cursor:pointer">➕ No está en la biblioteca: escribir el nombre y su vídeo</summary>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+          <input id="e-bn-nom" placeholder="Nombre del ejercicio" style="flex:2;min-width:160px;margin:0">
+          <input id="e-bn-vid" type="url" placeholder="Enlace del vídeo (YouTube…)" style="flex:2;min-width:160px;margin:0">
+          <button type="button" class="sec" data-bnuevo style="margin:0">Poner en la sesión</button>
+        </div>
+        <label style="display:block;font-size:13px;margin-top:4px"><input type="checkbox" id="e-bn-cam"> Sustituir el ejercicio de la línea del cursor (si no, se añade una línea nueva)</label>
+        <label style="display:block;font-size:13px"><input type="checkbox" id="e-bn-guar" checked> Guardarlo también en mi biblioteca para la próxima vez</label>
+      </details>
+    </details>`;
+  }
+  function pintarChips(){const c=ov.querySelector("#e-bib-chips");if(c)c.innerHTML=chipsHTML()}
+  function pintarResultados(){
+    const r=ov.querySelector("#e-bus-r"); if(!r)return;
+    const q=norm(bibQ), pal=q.split(/\s+/).filter(Boolean);
+    const hit=fuenteBib().map((b,i)=>({b,i,t:norm([b.nombre,b.categoria,b.musculos,(b.alias||[]).join(" ")].join(" "))}))
+      .filter(x=>(bibCat==="Todos"||x.b.categoria===bibCat)&&pal.every(w=>x.t.includes(w)))
+      .sort((a,b)=>(q&&norm(a.b.nombre).startsWith(q)?0:1)-(q&&norm(b.b.nombre).startsWith(q)?0:1)||(b.b.video?1:0)-(a.b.video?1:0)||String(a.b.nombre).localeCompare(String(b.b.nombre),"es"));
+    if(!q&&bibCat==="Todos"){r.innerHTML='<div style="padding:9px 12px;color:#666">Elige un bloque o escribe para ver ejercicios</div>';return}
+    const bt="border:1px solid #bbb;background:#f4f4f4;color:#1d1f21;border-radius:6px;padding:3px 8px;font-size:12px;margin-left:4px;cursor:pointer";
+    r.innerHTML=hit.length?hit.slice(0,80).map(x=>`<div style="display:flex;align-items:center;gap:6px;border-bottom:1px solid #eee;padding:6px 10px">
+        <span style="flex:1;font-size:14px">${esc(x.b.nombre)} <small style="color:#777">${x.b.video?"▶ tu vídeo ":""}${x.b.id_3d?"🧍 3D":""}</small></span>
+        <button type="button" data-bop="cambiar" data-bi="${x.i}" style="${bt}" title="Sustituye el ejercicio de la línea donde está el cursor">⇄ Cambiar</button>
+        <button type="button" data-bop="anadir" data-bi="${x.i}" style="${bt}" title="Añade una línea nueva debajo del cursor">＋ Añadir</button></div>`).join("")
+      +(hit.length>80?`<div style="padding:8px 12px;color:#666">Hay ${hit.length}; escribe para afinar</div>`:"")
+      :'<div style="padding:9px 12px;color:#666">Sin resultados. Usa «No está en la biblioteca» para escribirlo con su vídeo.</div>';
+  }
+  function avisoBib(txt,ok=true){const m=ov.querySelector("#e-m");if(m){m.textContent=txt;m.className="msg "+(ok?"ok":"err")}}
+  function lineaCursor(t){
+    const v=t.value,p=t.selectionStart||0,ini=v.lastIndexOf("\n",p-1)+1,f=v.indexOf("\n",p),fin=f<0?v.length:f,texto=v.slice(ini,fin);
+    return {ini,fin,texto,esEj:!!texto.trim()&&!/^\s*(#|\/\/)/.test(texto)};
+  }
+  function ejALinea(e){const cel=v=>String(v??"").replace(/[|\n\t]+/g," ").trim();const c=COLS_EJ.map(k=>cel(e[k]));while(c.length>2&&c[c.length-1]==="")c.pop();return c.join(" | ")}
+  function ponerEnTexto(t,nuevo,cambiar){
+    const l=lineaCursor(t);
+    if(cambiar&&l.esEj){
+      const e=lineaAEj(l.texto); const antes=e.ej;
+      e.ej=nuevo.ej; e.video=nuevo.video; e.id3d=nuevo.id3d;
+      const linea=ejALinea(e);
+      t.value=t.value.slice(0,l.ini)+linea+t.value.slice(l.fin);
+      t.selectionStart=t.selectionEnd=l.ini+linea.length;
+      avisoBib(`Cambiado: ${antes||"(vacío)"} → ${nuevo.ej}. Series, reps y kg se mantienen.`);
+    }else{
+      if(cambiar) avisoBib("El cursor no estaba en un ejercicio: lo he añadido como línea nueva",false);
+      const linea=ejALinea(normEj({ej:nuevo.ej,video:nuevo.video,id3d:nuevo.id3d}));
+      const pos=l.fin; const pre=t.value.length&&pos>0?"\n":"";
+      t.value=t.value.slice(0,pos)+pre+linea+t.value.slice(pos);
+      t.selectionStart=t.selectionEnd=pos+pre.length+linea.length;
+      if(!cambiar) avisoBib(`Añadido: ${nuevo.ej}. Completa series, reps y kg en su línea.`);
+    }
+    t.focus();
+    const d=ov.querySelector("#e-bib-lin"); if(d) d.textContent="Línea seleccionada: "+nuevo.ej;
+  }
   document.body.appendChild(ov);
   const leer=()=>({
     titulo:ov.querySelector("#e-tit").value.trim(),
@@ -917,10 +1035,7 @@ function abrirEditor(s,alGuardar,opc={}){
       <label>Título <input id="e-tit" value="${esc(st.titulo)}"></label>
       <label>Microciclo (opcional) <input id="e-mic" value="${esc(st.microciclo)}" placeholder="ej. 2" style="max-width:160px"></label>
       <label>Fecha <span class="row" style="gap:8px"><input id="e-fe" value="${esc(st.fecha)}" placeholder="dd/mm/aaaa" style="flex:1"><input type="date" id="e-fe-d" value="${parseFecha(st.fecha)?isoLocal(parseFecha(st.fecha)):""}" style="flex:1" title="Elegir en el calendario"></span></label>
-      <div class="e-bus-w" style="position:relative;margin:10px 0">
-        <input id="e-bus" type="search" placeholder="🔎 Buscar en la biblioteca (ej. sentadilla) y pulsar para añadir a la sesión" autocomplete="off" style="width:100%;margin:0">
-        <div id="e-bus-r" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;color:#1d1f21;border:1px solid #ccc;border-radius:8px;max-height:260px;overflow:auto;box-shadow:0 6px 20px rgba(0,0,0,.25)"></div>
-      </div>
+      <div class="e-bib-panel" id="e-bib">${panelBibHTML()}</div>
       <div class="row e-modos">
         <button class="sec" data-act="copiar">📋 Copiar sesión</button>
         <button class="sec" data-act="pegar">📥 Pegar sesión</button>
@@ -951,20 +1066,24 @@ function abrirEditor(s,alGuardar,opc={}){
       <div class="row" style="margin-top:12px"><button class="gold" data-act="guardar">Guardar cambios</button><button class="sec" data-act="cerrar">Cancelar</button><span class="msg" id="e-m"></span></div>
       <p class="muted">Si borras o añades ejercicios, los registros que ya haya hecho el cliente pueden quedar desplazados. Revísalos después.</p>`;
   rellenarBib(ov);
+  pintarResultados();
   };
-  // Buscador de la biblioteca: escribe «sentadilla» y salen todos los tipos; al pulsar uno se añade su línea a la sesión
+  // Ayuda de la biblioteca: buscar por bloque (Movilidad, Core…) o por nombre
   ov.addEventListener("input",ev=>{
     if(ev.target.id!=="e-bus")return;
-    const r=ov.querySelector("#e-bus-r"),q=norm(ev.target.value);
-    if(!q){r.style.display="none";r.innerHTML="";return}
-    const pal=q.split(/\s+/).filter(Boolean);
-    const hit=fuenteBib().map((b,i)=>({b,i,t:norm([b.nombre,b.categoria,b.musculos].join(" "))}))
-      .filter(x=>pal.every(w=>x.t.includes(w)))
-      .sort((a,b)=>(norm(a.b.nombre).startsWith(q)?0:1)-(norm(b.b.nombre).startsWith(q)?0:1)||String(a.b.nombre).localeCompare(String(b.b.nombre),"es"))
-      .slice(0,30);
-    r.innerHTML=hit.length?hit.map(x=>`<button type="button" class="e-bus-op" data-bi="${x.i}" style="display:block;width:100%;text-align:left;background:#fff;color:#1d1f21;border:0;border-bottom:1px solid #eee;padding:9px 12px;font-size:14px;cursor:pointer">${esc(x.b.nombre)} <small style="color:#777">${esc(x.b.categoria||"")}${x.b.video?" · ▶ tu vídeo":""}${x.b.id_3d?" · 🧍 3D":""}</small></button>`).join(""):'<div style="padding:10px;color:#666">Sin resultados en la biblioteca</div>';
-    r.style.display="block";
+    bibQ=ev.target.value; pintarResultados();
   });
+  // Al poner el cursor en un bloque (# MOVILIDAD, # CORE…) la ayuda se coloca sola en esa categoría
+  const seguirCursor=ev=>{
+    if(ev.target.id!=="e-txt")return;
+    const t=ev.target, antes=t.value.slice(0,t.selectionStart);
+    const cab=antes.split("\n").reverse().find(l=>/^\s*#/.test(l));
+    const c=cab?catDeBloque(cab):"";
+    if(c&&c!==bibCat){bibCat=c;pintarChips();pintarResultados()}
+    const d=ov.querySelector("#e-bib-lin"); if(d){const l=lineaCursor(t);d.textContent=l.esEj?`Línea seleccionada: ${lineaAEj(l.texto).ej||"(sin nombre)"}`:"Pon el cursor en la línea de un ejercicio para cambiarlo"}
+  };
+  ov.addEventListener("click",seguirCursor);
+  ov.addEventListener("keyup",seguirCursor);
   // Al elegir un ejercicio de la biblioteca, se copian su nombre y su enlace a la fila
   ov.onchange=ev=>{
     if(ev.target.id==="e-fe-d"&&ev.target.value){const [y,m,d]=ev.target.value.split("-");ov.querySelector("#e-fe").value=`${d}/${m}/${y}`;return}
@@ -993,20 +1112,27 @@ function abrirEditor(s,alGuardar,opc={}){
     const m=ov.querySelector("#e-m");m.textContent=`Pegados ${nuevos.reduce((n,b)=>n+b.ejercicios.length,0)} ejercicios`;m.className="msg ok";
   });
   ov.onclick=async ev=>{
-    const op=ev.target.closest(".e-bus-op");
+    const chip=ev.target.closest("[data-bcat]");
+    if(chip){bibCat=chip.dataset.bcat;pintarChips();pintarResultados();return}
+    const op=ev.target.closest("[data-bop]");
     if(op){
       const lib=fuenteBib()[+op.dataset.bi],t=ov.querySelector("#e-txt");
-      if(lib&&t){
-        const cel=v=>String(v??"").replace(/[|\n\t]+/g," ").trim();
-        const linea=["",cel(lib.nombre),"","","","","","","",cel(lib.video),cel(lib.id_3d)].join(" | ");
-        let pos=t.selectionStart||0; const fin=t.value.indexOf("\n",pos);
-        pos=fin<0?t.value.length:fin;
-        t.value=t.value.slice(0,pos)+(t.value.length?"\n":"")+linea+t.value.slice(pos);
-        const m=ov.querySelector("#e-m");if(m){m.textContent="Añadido: "+lib.nombre+". Completa series, reps y kg en su línea.";m.className="msg ok"}
-        const bus=ov.querySelector("#e-bus");bus.value="";
-        const r=ov.querySelector("#e-bus-r");r.style.display="none";r.innerHTML="";
-        t.focus();
+      if(lib&&t) ponerEnTexto(t,{ej:lib.nombre,video:lib.video||"",id3d:lib.id_3d||""},op.dataset.bop==="cambiar");
+      return;
+    }
+    if(ev.target.closest("[data-bnuevo]")){
+      const nom=ov.querySelector("#e-bn-nom").value.trim(),vid=ov.querySelector("#e-bn-vid").value.trim(),t=ov.querySelector("#e-txt");
+      if(!nom){avisoBib("Escribe el nombre del ejercicio",false);return}
+      ponerEnTexto(t,{ej:nom,video:urlVideo(vid),id3d:""},ov.querySelector("#e-bn-cam").checked);
+      if(ov.querySelector("#e-bn-guar").checked){
+        try{
+          const fila={nombre:nom,video:urlVideo(vid)||null,categoria:bibCat&&bibCat!=="Todos"?bibCat:null};
+          const r=await db("POST","biblioteca","",fila,"return=representation");
+          BIB.push((r&&r[0])||fila); BIB.sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),"es"));
+          avisoBib("Guardado también en tu biblioteca: "+nom);
+        }catch(e){avisoBib("Añadido a la sesión, pero no se pudo guardar en la biblioteca ("+e.message+")",false)}
       }
+      ov.querySelector("#e-bn-nom").value="";ov.querySelector("#e-bn-vid").value="";
       return;
     }
     const b=ev.target.closest("[data-act]");if(!b)return;
@@ -1046,7 +1172,7 @@ function abrirEditor(s,alGuardar,opc={}){
     }
     t.focus();
   }
-  cargarBiblioteca().then(()=>rellenarBib(ov));
+  cargarBiblioteca().then(()=>{rellenarBib(ov);pintarResultados()});
 }
 
 /* ---------- Historial de entrenamientos realizados ---------- */
@@ -1363,6 +1489,8 @@ async function fichaCliente(id){
           lote=lote.filter(s=>!esCarrera(s));
           if(!lote.length){ev.target.value="";fichaCliente(id);return}
         }
+        await vincularBiblioteca(lote);
+        if(!(await repasoVideosImport(lote))){ev.target.value="";return}
         const fechas=new Set(lote.map(s=>s.fecha));
         const previas=ses.filter(s=>fechas.has(s.fecha));
         if(previas.length){
