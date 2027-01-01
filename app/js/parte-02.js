@@ -1001,11 +1001,11 @@ function abrirEditor(s,alGuardar,opc={}){
   ov.className="modal";
   ov.innerHTML=`<div class="modal-card"><h3>Editar sesión</h3><div id="ed"></div></div>`;
   // ---- Ayuda de la biblioteca (por bloques, con «Cambiar» y «Añadir») ----
-  const CATS=["Todos","Movilidad","Estabilidad","Core","Tren inferior","Tren superior","Saltos"];
+  const CATS=["Todos","Movilidad","Estabilidad","Core","Tren inferior","Tren superior","Saltos","Potencia","TRX","Cardio"];
   let bibCat="Todos", bibQ="";
   const catDeBloque=t=>{t=norm(t);
     if(/movil|calent/.test(t))return "Movilidad"; if(/estabil|activac/.test(t))return "Estabilidad"; if(/core|abdom|tronco/.test(t))return "Core";
-    if(/inferior|pierna|gluteo/.test(t))return "Tren inferior"; if(/superior|torso|empuj|tracc/.test(t))return "Tren superior"; if(/salto|pliom/.test(t))return "Saltos"; return ""};
+    if(/inferior|pierna|gluteo/.test(t))return "Tren inferior"; if(/superior|torso|empuj|tracc/.test(t))return "Tren superior"; if(/salto|pliom/.test(t))return "Saltos"; if(/potencia|olimp|halter/.test(t))return "Potencia"; if(/trx|suspens/.test(t))return "TRX"; if(/cardio|carrera|bici|remo erg/.test(t))return "Cardio"; return ""};
   const chipCss=on=>`border:1px solid ${on?"#c9a227":"#666"};background:${on?"#c9a227":"transparent"};color:${on?"#111":"inherit"};border-radius:16px;padding:5px 11px;font-size:13px;margin:0 6px 6px 0;cursor:pointer`;
   const chipsHTML=()=>CATS.map(c=>`<button type="button" data-bcat="${c}" style="${chipCss(c===bibCat)}">${c}</button>`).join("");
   function panelBibHTML(){
