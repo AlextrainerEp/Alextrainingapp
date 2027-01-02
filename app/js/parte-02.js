@@ -574,7 +574,9 @@ function urlVideo(u){
 const BASE_3D="https://alextrainerep.github.io/biblioteca-3d/";
 function url3d(e){
   const id=String((e&&e.id3d)||"").trim();
-  return /^[a-z0-9-]+$/i.test(id)?`${BASE_3D}?solo=1#${id}/male`:"";
+  if(!/^[a-z0-9-]+$/i.test(id))return "";
+  const n=String((e&&e.ej)||"").trim();
+  return `${BASE_3D}?solo=1${n?"&n="+encodeURIComponent(n):""}#${id}/male`;
 }
 function btnVideo(e){
   const u=urlVideo(e.video),t=url3d(e);
@@ -820,7 +822,10 @@ function fuenteBib(){
   const fija=(typeof BIB3D!=="undefined"?BIB3D:[]);
   const usados=new Set(BIB.map(b=>b.id_3d).filter(Boolean));
   const nombres=new Set(BIB.map(b=>norm(b.nombre)));
-  return BIB.concat(fija.filter(b=>!usados.has(b.id_3d)&&!nombres.has(norm(b.nombre))));
+  // a tus filas les añadimos el nombre original 3D y el de la Caja, para encontrarlas también por ellos
+  const orig=new Map(fija.map(o=>[o.id_3d,o]));
+  const tuyas=BIB.map(b=>{const o=b.id_3d&&orig.get(b.id_3d);return o?Object.assign({},b,{alias:[o.nombre,...(o.alias||[])].filter(n=>n!==b.nombre)}):b});
+  return tuyas.concat(fija.filter(b=>!usados.has(b.id_3d)&&!nombres.has(norm(b.nombre))));
 }
 // Clave para comparar nombres: sin tildes, mayúsculas ni signos («Cat-camel» = «Cat Camel»)
 const claveEj=t=>norm(t).replace(/[^a-z0-9ñ]+/g," ").trim();
@@ -830,6 +835,8 @@ async function vincularBiblioteca(lote){
   if(!BIB.length) await cargarBiblioteca();
   const mapa=new Map();
   fuenteBib().forEach(b=>[b.nombre,...(b.alias||[])].forEach(n=>{const k=claveEj(n);if(k&&!mapa.has(k))mapa.set(k,b)}));
+  // si renombraste un ejercicio 3D, su nombre original y su nombre de la Caja siguen vinculando con tu fila
+  if(typeof BIB3D!=="undefined") BIB3D.forEach(o=>{const b=BIB.find(x=>x.id_3d===o.id_3d);if(b)[o.nombre,...(o.alias||[])].forEach(n=>{const k=claveEj(n);if(k&&!mapa.has(k))mapa.set(k,b)})});
   // los de tu tabla con vídeo mandan sobre la lista 3D
   BIB.forEach(b=>{const k=claveEj(b.nombre);if(k)mapa.set(k,Object.assign({},mapa.get(k)||{},b,{id_3d:b.id_3d||(mapa.get(k)||{}).id_3d}))});
   let n=0;
@@ -1487,8 +1494,9 @@ async function listaClientes(){
     <input id="ent-buscar" type="search" class="ent-buscar" placeholder="Buscar entrenado…" aria-label="Buscar entrenado">
     <div id="ent-grupos">${gruposHTML("")}</div>
   </div></div>`);
-  navSet('<button class="on">Entrenados</button><button id="rescarga">📈 Carga de todos</button>');
+  navSet('<button class="on">Entrenados</button><button id="rescarga">📈 Carga de todos</button><button id="resbib">📚 Biblioteca</button>');
   $("#rescarga").onclick=tabResumenCarga;
+  $("#resbib").onclick=tabBiblioteca;
   const enlazar=()=>document.querySelectorAll("#ent-grupos [data-c]").forEach(b=>b.onclick=()=>fichaCliente(b.dataset.c));
   enlazar();
   document.querySelectorAll(".sem-resumen [data-c]").forEach(b=>b.onclick=()=>fichaCliente(b.dataset.c));
